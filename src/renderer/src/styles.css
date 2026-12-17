@@ -1,0 +1,122 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Renk tokenları: docs/TASARIM.md ile birebir */
+:root {
+  --zemin: #f3f5f8;
+  --kart: #ffffff;
+  --cizgi: #e4e8ef;
+  --yazi: #101828;
+  --soluk: #5b6576;
+  --vurgu: #3b6ef5;
+  --vurgu-koyu: #1d4ed8;
+  --menu-aktif: #eef3ff;
+  --menu-aktif-yazi: #1d4ed8;
+  --menu-yazi: #4b5563;
+  --iz: #eef1f5;
+  --hata-zemin: #fdecec;
+  --hata-yazi: #b42318;
+  --ok-zemin: #eaf7ef;
+  --ok-yazi: #166534;
+  color-scheme: light;
+}
+
+.dark {
+  --zemin: #121722;
+  --kart: #1a2130;
+  --cizgi: #283143;
+  --yazi: #e8edf4;
+  --soluk: #98a3b6;
+  --vurgu: #5b85ff;
+  --vurgu-koyu: #8fb0ff;
+  --menu-aktif: #243049;
+  --menu-aktif-yazi: #ffffff;
+  --menu-yazi: #a7b1c2;
+  --iz: #283143;
+  --hata-zemin: #3a1d22;
+  --hata-yazi: #ffb4b6;
+  --ok-zemin: #17352a;
+  --ok-yazi: #8be9b8;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-zemin: var(--zemin);
+  --color-kart: var(--kart);
+  --color-cizgi: var(--cizgi);
+  --color-yazi: var(--yazi);
+  --color-soluk: var(--soluk);
+  --color-vurgu: var(--vurgu);
+  --color-vurgu-koyu: var(--vurgu-koyu);
+  --color-menu-aktif: var(--menu-aktif);
+  --color-menu-aktif-yazi: var(--menu-aktif-yazi);
+  --color-menu-yazi: var(--menu-yazi);
+  --color-iz: var(--iz);
+  --color-hata-zemin: var(--hata-zemin);
+  --color-hata-yazi: var(--hata-yazi);
+  --color-ok-zemin: var(--ok-zemin);
+  --color-ok-yazi: var(--ok-yazi);
+  --color-satis: #ef4f55;
+  --color-opsiyon: #f5b400;
+  --color-bosta: #22a565;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-rakam: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--zemin);
+  color: var(--yazi);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--vurgu);
+  outline-offset: 2px;
+}
+
+/* PDF çıktısı (Raporlar): her zaman açık tema, menü ve düğmeler gizli, kaydırma yok */
+@media print {
+  :root,
+  .dark {
+  --zemin: #f3f5f8;
+  --kart: #ffffff;
+  --cizgi: #e4e8ef;
+  --yazi: #101828;
+  --soluk: #5b6576;
+  --vurgu: #3b6ef5;
+  --vurgu-koyu: #1d4ed8;
+  --menu-aktif: #eef3ff;
+  --menu-aktif-yazi: #1d4ed8;
+  --menu-yazi: #4b5563;
+  --iz: #eef1f5;
+  --hata-zemin: #fdecec;
+  --hata-yazi: #b42318;
+  --ok-zemin: #eaf7ef;
+  --ok-yazi: #166534;
+  color-scheme: light;
+}
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  .break-inside-avoid {
+    break-inside: avoid;
+  }
+  /* "Değişim renkleri" seçilmediyse PDF'te hücreler renksiz */
+  .print-renksiz .degisim {
+    background: none !important;
+    color: inherit !important;
+  }
+}

@@ -1,0 +1,43 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+out/
+dist/
+release/
+coverage/
+*.tsbuildinfo
+
+# Gizli bilgiler / ortam dosyaları
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Müşteri verisi: kaynak Excel dosyaları, veritabanı, yedekler, görseller
+*.xlsm
+*.xlsx
+*.xls
+*.csv
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+veri/
+yedekler/
+gorseller/
+img/
+
+# Yerel araç / editör dosyaları (.ui5-tools erişim anahtarı içerir)
+.ui5-tools/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Günlükler
+*.log
+logs/
+npm-debug.log*

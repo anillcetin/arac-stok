@@ -1,0 +1,31 @@
+appId: com.altunizade.stok
+productName: Altunizade Stok
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - '**/*.node'
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Altunizade Stok
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  uninstallDisplayName: Altunizade Stok
+  # Veriler kullanıcının seçtiği veri klasöründedir; kaldırınca silinmez.
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: Altunizade-Stok-Kurulum-${version}.exe
+npmRebuild: false
