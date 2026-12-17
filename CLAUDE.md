@@ -26,7 +26,8 @@ Altunizade ve Bodrum şubelerinin araç stok/satış takibini yapan Windows masa
 - `npm test` — testler (Vitest, Node 24)
 - Altın test (gerçek Excel ile): `set STOK_XLSM=C:\...\1-ALTUNİZADE_STOK.xlsm`, `set STOK_SIFRE=...`, Bodrum için `set STOK_BODRUM=C:\...\2-YENİ BODRUM STOK.xlsm` sonra `npm test`. Dosya ve şifre repoya konmaz
 - `npm run typecheck`
-- `npm run build:win` — Windows kurulum dosyası (`release/Altunizade-Stok-Kurulum-<sürüm>.exe`); simge `build/icon.ico` (kaynak `build/icon.svg`)
+- `npm run build:win` — Windows kurulum dosyası (`../AltunizadeStok-kurulum/Altunizade-Stok-Kurulum-<sürüm>.exe`, proje klasörünün dışında; içeride EBUSY kilidi oluyordu); simge `build/icon.ico` (kaynak `build/icon.svg`)
+- Şifre sıfırlama: `npm run sifirlama:anahtar` (bir kere; gizli anahtar `%USERPROFILE%\.altunizade-stok\` içinde, repoya gitmez, yedeklenmeli; açık anahtar `src/main/sifirlamaAnahtari.ts`e yazılır, sonra kurulum yeniden alınır). Kullanıcı talep kodu iletince: `npm run sifirlama:kod -- ABCDE-FGHJK`
 
 ## Teknoloji (özet)
 Electron 45 + React 19 + TypeScript + Vite (electron-vite 6), SQLite (yerleşik `node:sqlite`), Tailwind 4, Zod, argon2, Vitest. ExcelJS + officecrypto-tool (Excel okuma). Sonraki fazlarda: ECharts (grafik), PDF. Ayrıntı: `docs/MIMARI.md`.

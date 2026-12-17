@@ -2,7 +2,8 @@ appId: com.altunizade.stok
 productName: Altunizade Stok
 directories:
   buildResources: build
-  output: release
+  # Proje klasörünün dışına: içeride Defender / klasör izleyicileri default_app.asar'ı kilitliyordu (EBUSY)
+  output: ../AltunizadeStok-kurulum
 files:
   - out/**
   - package.json

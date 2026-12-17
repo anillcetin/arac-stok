@@ -89,6 +89,8 @@ async function basla(): Promise<void> {
     'auth:giris': (g) => auth.giris(g.kullaniciAdi, g.sifre),
     'auth:cikis': () => auth.cikis(),
     'auth:sifreDegistir': (g) => auth.sifreDegistir(g.eskiSifre, g.yeniSifre),
+    'auth:sifirlamaTalebi': () => auth.sifirlamaTalebi(),
+    'auth:sifirla': (g) => auth.sifirla(g.sifirlamaKodu, g.yeniSifre),
     'ayar:temaGetir': () => temaGetir(veritabani),
     'ayar:temaKaydet': (tema) => {
       ayarKaydet(veritabani, 'tema', tema)

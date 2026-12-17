@@ -42,3 +42,4 @@
 | 38 | 17.12.2026 | Stok Excel'inde AN'den sonraki sütunlar kullanılmaz; maliyet girdileri araçta elle (sonra Excel'den doldurulabilir) | Kullanıcı kararı; sorular beklenmeden hesap kullanılabilsin |
 | 39 | 17.12.2026 | Maliyet hesabı Excel'e karşı LibreOffice ile yeniden hesaplatılmış 245 senaryoyla doğrulanır | Sıfır hata ilkesi: formül çevirisi kuruşu kuruşuna denetlenir |
 | 40 | 17.12.2026 | Boş MTV/EKP/bandrol için ayardaki varsayılan; ticari araçta "ÖTV oranı (elle)" | Veri girişini azaltır; dosyada ticari araç yolu yok |
+| 41 | 17.12.2026 | Unutulan şifre geliştiricinin imzaladığı sıfırlama koduyla yenilenir (talep kodu + Ed25519 imza) | Uygulama tek kullanıcılı ve yerel; kurtarma e-postası yok. Gizli anahtar yalnızca geliştiricide, uygulamada sadece açık anahtar var; kod başkası tarafından üretilemez |

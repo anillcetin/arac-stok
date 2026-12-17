@@ -11,7 +11,9 @@
     "build:win": "npm run build && electron-builder --win",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "postinstall": "install-electron"
+    "postinstall": "install-electron",
+    "sifirlama:anahtar": "node scripts/sifirlama.mjs anahtar",
+    "sifirlama:kod": "node scripts/sifirlama.mjs kod"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

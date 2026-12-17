@@ -13,7 +13,7 @@
 | 7 | Tanımlar ve Ayarlar ekranı (A) + rapor çıktıları (C) | ✅ Hazır (16.12.2026); A2'de grup sırası/pasif ve A5–A6 sonraya |
 | 8 | Araç ekleme / düzenleme / stoktan çıkarma ("Düzenlenebilir alanlar" B) + renk/paket görseli | ✅ Hazır (16.12.2026) |
 | 9 | Maliyet, ÖTV, kâr hesabı (§16) ve aylık stok yönetim paneli (§9) | ✅ Hazır (17.12.2026); Excel'den otomatik doldurma sorulara bağlı |
-| 10 | Teslim: kurulum dosyasını Windows'ta deneme, veri klasörünü OneDrive dışına taşıma, son kontrol, GitHub | Sürüyor: .gitignore (müşteri verisi, .env, .ui5-tools anahtarı, img/ hariç) ve testlerdeki gerçek şasi/müşteri adı anonimleştirildi (17.12.2026); kurulum denemesi ve veri klasörü taşıma kullanıcıda |
+| 10 | Teslim: kurulum dosyasını Windows'ta deneme, veri klasörünü OneDrive dışına taşıma, son kontrol, GitHub | Sürüyor: .gitignore (müşteri verisi, .env, .ui5-tools anahtarı, img/ hariç) ve testlerdeki gerçek şasi/müşteri adı anonimleştirildi (17.12.2026); kurulum dosyası Windows'ta oluşturuldu (çıktı proje dışında, EBUSY yüzünden); kurup deneme ve veri klasörü taşıma kullanıcıda; "Şifremi unuttum" (geliştirici sıfırlama kodu) eklendi, 5 test |
 
 ## Son durum
 - Excel ve VBA analizi yapıldı, rapor kuralları `IS-KURALLARI.md` Bölüm 1–6'ya yazıldı.

@@ -179,3 +179,67 @@ describe('IPC dağıtıcı', () => {
     expect(r.ok).toBe(false)
   })
 })
+
+describe('şifre sıfırlama', () => {
+  async function hazirla(simdi: () => number = Date.now) {
+    const { generateKeyPairSync, sign } = await import('node:crypto')
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+    const acik = publicKey.export({ type: 'spki', format: 'pem' }).toString()
+    const db = yeniDb()
+    const auth = new AuthServisi(db, simdi, acik)
+    await auth.kurulum('Yonetici', 'gizli-sifre-1')
+    auth.cikis()
+    // scripts/sifirlama.mjs ile aynı imza biçimi
+    const imzala = (talep: string) =>
+      sign(null, Buffer.from(`ALTUNIZADE-STOK-SIFIRLA|${talep}`, 'utf8'), privateKey).toString('base64url')
+    return { db, auth, imzala }
+  }
+
+  it('geçerli kodla şifre değişir, kod bir kez kullanılır', async () => {
+    const { auth, imzala } = await hazirla()
+    const t1 = auth.sifirlamaTalebi()
+    expect(t1.talepKodu).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/)
+    expect(auth.sifirlamaTalebi().talepKodu).toBe(t1.talepKodu) // ekran yeniden açılınca aynı kod
+
+    const kod = imzala(t1.talepKodu)
+    // WhatsApp'tan kopyalarken araya giren boşluk/satır sonu sorun olmaz
+    const sonuc = await auth.sifirla(`${kod.slice(0, 40)}\n ${kod.slice(40)}`, 'yepyeni-sifre')
+    expect(sonuc.kullaniciAdi).toBe('Yonetici')
+    await expect(auth.giris('yonetici', 'gizli-sifre-1')).rejects.toThrow('hatalı')
+    await expect(auth.giris('yonetici', 'yepyeni-sifre')).resolves.toBeTruthy()
+    auth.cikis()
+
+    await expect(auth.sifirla(kod, 'baska-sifre-1')).rejects.toThrow('süresi')
+    expect(auth.sifirlamaTalebi().talepKodu).not.toBe(t1.talepKodu)
+  })
+
+  it('başka talebin kodu ya da bozuk kod reddedilir', async () => {
+    const { auth, imzala } = await hazirla()
+    auth.sifirlamaTalebi()
+    await expect(auth.sifirla(imzala('AAAAA-BBBBB'), 'yepyeni-sifre')).rejects.toThrow('hatalı')
+    await expect(auth.sifirla('rastgele-yazi', 'yepyeni-sifre')).rejects.toThrow('hatalı')
+    await expect(auth.giris('yonetici', 'gizli-sifre-1')).resolves.toBeTruthy()
+  })
+
+  it('başka anahtarla imzalanmış kod geçmez', async () => {
+    const { auth } = await hazirla()
+    const { talepKodu } = auth.sifirlamaTalebi()
+    const { imzala: yabanci } = await hazirla()
+    await expect(auth.sifirla(yabanci(talepKodu), 'yepyeni-sifre')).rejects.toThrow('hatalı')
+  })
+
+  it('talep 48 saatte geçersizleşir', async () => {
+    let zaman = 1_000_000
+    const { auth, imzala } = await hazirla(() => zaman)
+    const { talepKodu } = auth.sifirlamaTalebi()
+    zaman += 49 * 3600_000
+    await expect(auth.sifirla(imzala(talepKodu), 'yepyeni-sifre')).rejects.toThrow('süresi')
+  })
+
+  it('anahtar tanımlı değilse açıkça söyler', async () => {
+    const db = yeniDb()
+    const auth = new AuthServisi(db, Date.now, null)
+    await auth.kurulum('Yonetici', 'gizli-sifre-1')
+    expect(() => auth.sifirlamaTalebi()).toThrow('tanımlı değil')
+  })
+})

@@ -9,6 +9,8 @@ export const KANALLAR = [
   'auth:giris',
   'auth:cikis',
   'auth:sifreDegistir',
+  'auth:sifirlamaTalebi',
+  'auth:sifirla',
   'ayar:temaGetir',
   'ayar:temaKaydet',
   'yedek:al',

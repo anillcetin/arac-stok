@@ -261,7 +261,7 @@ Kod: `services/tanim.ts`, `services/ayar.ts`, ekran `ekranlar/Ayarlar.tsx`. Hiç
 - **Uygulama:** firma adı (rapor künyesi, varsayılan "Altunizade Nissan"), saklanacak otomatik yedek sayısı (5–365, varsayılan 30), hareketsizlikte oturum kapatma (dakika, 0 = kapalı).
 - **Veri klasörünü taşıma:** veritabanı (VACUUM INTO), görseller ve yedekler yeni klasöre kopyalanır, `yapilandirma.json` güncellenir, uygulama yeniden başlar; eski klasöre dokunulmaz. Hedef şimdiki klasörün içinde olamaz, içinde `stok.db` olamaz. Veri klasörü eşitleme klasöründeyse (OneDrive vb.) ekranda uyarı.
 - **Yedekten geri yükleme:** yedek önce denetlenir (açılıyor, bütünlük "ok", şema sürümü uygulamadan yeni değil), şimdiki hal yedeklenir, dosya değiştirilir, uygulama yeniden başlar.
-- **Kullanıcı:** kullanıcı adı değiştirme (şifreyle onay), şifre değiştirme.
+- **Kullanıcı:** kullanıcı adı değiştirme (şifreyle onay), şifre değiştirme. **Şifremi unuttum:** giriş ekranında talep kodu (48 saat geçerli, ekran yeniden açılınca aynı kalır); geliştirici gizli anahtarla sıfırlama kodu üretir (Ed25519 imza); doğru kodla tek kullanıcının şifresi yenilenir, kullanıcı adı gösterilir, kod bir kez kullanılır. Hatalı kod girişleri giriş denemeleriyle aynı bekletmeye tabidir. Açık anahtar tanımlı değilse özellik kapalıdır.
 
 ## 14. Rapor çıktıları
 - **Künye:** PDF'in başında logo, firma adı, "Altunizade / Bodrum stok ve satış raporu", dönem, hazırlanma tarihi-saati, hazırlayan kullanıcı; her sayfanın altında firma ve "Sayfa n / N". Excel'de her sayfanın ilk 4 satırı aynı bilgi; dosya özelliklerinde şirket ve hazırlayan.

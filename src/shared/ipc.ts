@@ -134,6 +134,8 @@ export const semalar = {
   'auth:giris': z.object({ kullaniciAdi: z.string().trim().min(1), sifre: z.string().min(1) }),
   'auth:cikis': z.void(),
   'auth:sifreDegistir': z.object({ eskiSifre: z.string().min(1), yeniSifre }),
+  'auth:sifirlamaTalebi': z.void(),
+  'auth:sifirla': z.object({ sifirlamaKodu: z.string().trim().min(1).max(500), yeniSifre }),
   'ayar:temaGetir': z.void(),
   'ayar:temaKaydet': z.enum(['acik', 'koyu']),
   'yedek:al': z.void(),
@@ -391,6 +393,8 @@ export interface Ciktilar {
   'auth:giris': AuthDurum
   'auth:cikis': AuthDurum
   'auth:sifreDegistir': true
+  'auth:sifirlamaTalebi': { talepKodu: string; bitis: string }
+  'auth:sifirla': { kullaniciAdi: string }
   'ayar:temaGetir': 'acik' | 'koyu'
   'ayar:temaKaydet': true
   'yedek:al': YedekBilgi
@@ -462,6 +466,8 @@ export const ACIK_KANALLAR: ReadonlySet<Kanal> = new Set<Kanal>([
   'auth:durum',
   'auth:kurulum',
   'auth:giris',
+  'auth:sifirlamaTalebi',
+  'auth:sifirla',
   'ayar:temaGetir',
   'ayar:temaKaydet'
 ])
