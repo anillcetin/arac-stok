@@ -174,8 +174,28 @@ export function raporKitabi(g: RaporGorunumu, araclar: AracOzeti[] | null, o: Ra
     toplamYap(ws.addRow(['İKİ ŞUBE GENEL TOPLAM', at.f + bt.fatura, at.o + bt.opsiyon, at.f + at.o + bt.toplam]))
   }
 
+  if (sec.maliyet && g.maliyet) {
+    const m = g.maliyet
+    bolumBasligi(ws, 'MALİYET ÖZETİ (STOKTAKİ ARAÇLAR)')
+    baslikSatiri(ws, ['ŞUBE', 'ARAÇ', 'MALİYETİ BİLİNEN', 'TOPLAM MALİYET (TL)', 'BOŞTAKİLERİN MALİYETİ (TL)', 'TÜM PRİMLER DAHİL KÂR (TL)'])
+    const tl = (k: number | null) => (k === null ? '' : k / 100)
+    const satirlar = [
+      ws.addRow(['Altunizade', m.altunizade.arac, m.altunizade.maliyetli, tl(m.altunizade.toplamMaliyetKurus), tl(m.altunizade.bostaMaliyetKurus), tl(m.altunizade.karKurus)]),
+      ws.addRow(['Bodrum', m.bodrum.arac, m.bodrum.maliyetli, tl(m.bodrum.toplamMaliyetKurus), tl(m.bodrum.bostaMaliyetKurus), '']),
+      ws.addRow([
+        'Toplam', m.altunizade.arac + m.bodrum.arac, m.altunizade.maliyetli + m.bodrum.maliyetli,
+        tl(m.altunizade.toplamMaliyetKurus + m.bodrum.toplamMaliyetKurus), tl(m.altunizade.bostaMaliyetKurus + m.bodrum.bostaMaliyetKurus),
+        tl(m.altunizade.karKurus)
+      ])
+    ]
+    toplamYap(satirlar[2]!)
+    for (const s of satirlar) for (const c of [4, 5, 6]) s.getCell(c).numFmt = '#,##0.00'
+    ws.addRow(['Altunizade maliyeti uygulamadaki hesapla, Bodrum maliyeti Bodrum dosyasından. Bilgisi eksik araçlar toplama girmez.'])
+  }
+
   ws.getColumn(1).width = 30
   for (let c = 2; c <= r.danismanlar.length + 6; c++) ws.getColumn(c).width = 13
+  if (sec.maliyet && g.maliyet) for (const c of [4, 5, 6]) ws.getColumn(c).width = Math.max(ws.getColumn(c).width ?? 13, 18)
 
   if (sec.grafikler && o.grafikler.length) {
     const gs = kitap.addWorksheet('Grafikler')
@@ -198,16 +218,18 @@ export function raporKitabi(g: RaporGorunumu, araclar: AracOzeti[] | null, o: Ra
   if (araclar && sec.stokListesi) {
     const st = kitap.addWorksheet('Stok Listesi', { views: [{ state: 'frozen', ySplit: 5 }] })
     kunye(st, g, o, 'STOK LİSTESİ')
-    baslikSatiri(st, ['Şube', 'Kanal', 'Durum', 'Model grubu', 'Araç modeli', 'Şasi no', 'Renk', 'Yıl', 'Danışman', 'Müşteri', 'Lokasyon', 'Düşüm ayı'])
+    baslikSatiri(st, ['Şube', 'Kanal', 'Durum', 'Model grubu', 'Araç modeli', 'Şasi no', 'Renk', 'Yıl', 'Danışman', 'Müşteri', 'Lokasyon', 'Düşüm ayı', 'Maliyet (TL)'])
     for (const a of araclar) {
       const satir = st.addRow([
         SUBE_ADI[a.sube], KANAL_ADI[a.kanal], DURUM_ADI[a.durum], a.modelGrubu ?? '', a.modelMetni, a.sasi, a.renk ?? '',
-        a.modelYili ?? '', a.danisman ?? '', a.musteriAdi ?? '', a.lokasyon ?? '', a.dusumAyi ?? ''
+        a.modelYili ?? '', a.danisman ?? '', a.musteriAdi ?? '', a.lokasyon ?? '', a.dusumAyi ?? '',
+        a.maliyetKurus === null ? '' : a.maliyetKurus / 100
       ])
       satir.getCell(3).fill = dolgu(DURUM_DOLGU[a.durum])
+      satir.getCell(13).numFmt = '#,##0.00'
     }
-    ;[11, 8, 10, 24, 40, 22, 18, 7, 16, 24, 14, 10].forEach((w, i) => (st.getColumn(i + 1).width = w))
-    st.autoFilter = { from: 'A5', to: 'L5' }
+    ;[11, 8, 10, 24, 40, 22, 18, 7, 16, 24, 14, 10, 16].forEach((w, i) => (st.getColumn(i + 1).width = w))
+    st.autoFilter = { from: 'A5', to: 'M5' }
   }
   return kitap
 }

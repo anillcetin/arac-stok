@@ -452,7 +452,80 @@ function AylikGorunum({ g, tablo, setTablo, sec }: { g: RaporGorunumu; tablo: Ta
           <DanismanOzeti g={g} />
         </div>
       </div>
+      <div className={basim(sec.maliyet)}>
+        <MaliyetOzetiKarti g={g} />
+      </div>
     </>
+  )
+}
+
+const paraTl = (k: number | null) =>
+  k === null ? '—' : (k / 100).toLocaleString('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 })
+
+/** Stoktaki araçların toplam maliyeti: Altunizade hesaplanan, Bodrum dosyadaki maliyet. */
+function MaliyetOzetiKarti({ g }: { g: RaporGorunumu }) {
+  const m = g.maliyet
+  if (!m) {
+    return (
+      <Kart className="flex flex-col gap-1 break-inside-avoid">
+        <h2 className="text-base font-semibold m-0">Maliyet özeti</h2>
+        <p className="text-[13px] text-soluk m-0">Bu ay sonu kaydında maliyet bilgisi yok; maliyet özeti 18.12.2026'dan sonra kapatılan aylarda yer alır.</p>
+      </Kart>
+    )
+  }
+  const a = m.altunizade
+  const b = m.bodrum
+  const satirlar: [string, number, number, number, number, number | null][] = [
+    ['Altunizade', a.arac, a.maliyetli, a.toplamMaliyetKurus, a.bostaMaliyetKurus, a.karKurus],
+    ['Bodrum', b.arac, b.maliyetli, b.toplamMaliyetKurus, b.bostaMaliyetKurus, null],
+    ['Toplam', a.arac + b.arac, a.maliyetli + b.maliyetli, a.toplamMaliyetKurus + b.toplamMaliyetKurus, a.bostaMaliyetKurus + b.bostaMaliyetKurus, a.karKurus]
+  ]
+  const eksik = a.arac - a.maliyetli
+  return (
+    <Kart className="flex flex-col gap-3 break-inside-avoid">
+      <div>
+        <h2 className="text-base font-semibold m-0">Maliyet özeti</h2>
+        <p className="text-[13px] text-soluk mt-1 mb-0">
+          Stoktaki araçlar. Altunizade maliyeti uygulamadaki hesapla, Bodrum maliyeti Bodrum dosyasından.
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px] border-collapse">
+          <thead>
+            <tr className="text-left text-soluk">
+              {['Şube', 'Araç', 'Maliyeti bilinen', 'Toplam maliyet', 'Boştakilerin maliyeti', 'Tüm primler dahil kâr'].map((h, i) => (
+                <th key={h} scope="col" className={`py-2 px-2 font-semibold border-b border-cizgi ${i > 0 ? 'text-right' : ''}`}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {satirlar.map(([ad, arac, maliyetli, toplam, bosta, kar]) => (
+              <tr key={ad} className={ad === 'Toplam' ? 'font-semibold' : ''}>
+                <td className="py-2 px-2 border-b border-cizgi">{ad}</td>
+                <td className="py-2 px-2 border-b border-cizgi text-right tabular-nums">{arac}</td>
+                <td className="py-2 px-2 border-b border-cizgi text-right tabular-nums">{maliyetli}</td>
+                <td className="py-2 px-2 border-b border-cizgi text-right tabular-nums">{paraTl(toplam)}</td>
+                <td className="py-2 px-2 border-b border-cizgi text-right tabular-nums">{paraTl(bosta)}</td>
+                <td className={`py-2 px-2 border-b border-cizgi text-right tabular-nums ${kar !== null && kar < 0 ? 'text-hata-yazi' : ''}`}>{paraTl(kar)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(eksik > 0 || b.arac - b.maliyetli > 0) && (
+        <p className="text-xs text-soluk m-0">
+          {[
+            eksik > 0 ? `Altunizade'de ${eksik} aracın maliyeti hesaplanamadı (bilgisi eksik)` : null,
+            b.arac - b.maliyetli > 0 ? `Bodrum dosyasında ${b.arac - b.maliyetli} aracın maliyeti yok` : null
+          ]
+            .filter(Boolean)
+            .join('; ')}
+          ; bu araçlar toplamlara girmez.
+        </p>
+      )}
+    </Kart>
   )
 }
 
@@ -597,6 +670,7 @@ const SECENEK_ADLARI: [keyof RaporSecenekleri, string, 'ikisi' | 'excel'][] = [
   ['bosta', 'Boşta araç tabloları', 'ikisi'],
   ['genelStok', 'Genel stok özeti', 'ikisi'],
   ['danisman', 'Danışman satış özeti', 'ikisi'],
+  ['maliyet', 'Maliyet özeti (toplam maliyet ve kâr)', 'ikisi'],
   ['stokListesi', 'Stok listesi (araç araç)', 'excel'],
   ['degisimRenkleri', 'Değişim renkleri (karşılaştırma açıksa)', 'ikisi']
 ]

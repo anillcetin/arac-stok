@@ -43,3 +43,9 @@
 | 39 | 17.12.2026 | Maliyet hesabı Excel'e karşı LibreOffice ile yeniden hesaplatılmış 245 senaryoyla doğrulanır | Sıfır hata ilkesi: formül çevirisi kuruşu kuruşuna denetlenir |
 | 40 | 17.12.2026 | Boş MTV/EKP/bandrol için ayardaki varsayılan; ticari araçta "ÖTV oranı (elle)" | Veri girişini azaltır; dosyada ticari araç yolu yok |
 | 41 | 17.12.2026 | Unutulan şifre geliştiricinin imzaladığı sıfırlama koduyla yenilenir (talep kodu + Ed25519 imza) | Uygulama tek kullanıcılı ve yerel; kurtarma e-postası yok. Gizli anahtar yalnızca geliştiricide, uygulamada sadece açık anahtar var; kod başkası tarafından üretilemez |
+| 42 | 18.12.2026 | Katılım elle girilmez; katılım kalemleri + PO tutarı olarak hesaplanır, alış = Fatura Tutarı | Kullanıcı cevabı; Excel'deki AN formülüyle aynı, kalem değişince hesap kendiliğinden değişir |
+| 43 | 18.12.2026 | Prim oranları ve müşavirlik araçta tutulur; yeni araca ayardan hazır gelir | Oranlar araca göre değişiyor; ayar değişince eski araçların kârı değişmemeli |
+| 44 | 18.12.2026 | MTV/müşavirlik boşsa varsayılan kullanılmaz, hesap yapılmaz ve "girilmedi" yazılır | Kullanıcı isteği; sessiz varsayılan yanlış kâr gösterebilir |
+| 45 | 18.12.2026 | Asgari ÖTV tutarı kaldırıldı; bandrol ayrı kalem değil (MTV), modeldeki "Bandrol" satırı müşavirlik | Kullanıcı açıklaması; altın test bu kurallarla yeniden üretildi |
+| 46 | 18.12.2026 | Excel aktarımı anahtar teslim / kasko / elle ÖTV oranını dosyada boşsa silmez | Bu bilgiler uygulamada elle giriliyor; aktarım veri kaybettirmemeli |
+| 47 | 18.12.2026 | Rapora maliyet özeti eklendi ve ay sonu kaydına girer | Patron için stok değeri ve kâr; ay sonu o günkü haliyle saklanır |

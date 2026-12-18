@@ -19,7 +19,7 @@ import {
 } from '@shared/arac'
 import { farklariYaz, primleriYaz } from './aracGecmisi'
 import { maliyetAyarlari, panelAyarlari } from './ayar'
-import { maliyetHesapla, type MaliyetGirdisi } from '../../domain/maliyet'
+import { katilimSiniriDurumu, maliyetHesapla, type MaliyetGirdisi, type MaliyetSonucu } from '../../domain/maliyet'
 import { stokPaneliHesapla } from '../../domain/panel'
 
 /** Model grupları ve eşleştirme kuralları boşsa varsayılanlarla doldurur (her açılışta güvenle çağrılır). */
@@ -108,7 +108,8 @@ function ozete(s: OzetSatiri): AracOzeti {
     dusumAyi: s.dusum_ayi,
     guncelleme: s.guncelleme,
     stokDisi: s.stok_disi,
-    stokDisiTarih: s.stok_disi_tarih
+    stokDisiTarih: s.stok_disi_tarih,
+    maliyetKurus: null
   }
 }
 
@@ -117,7 +118,8 @@ export function aracListesi(db: Db, stokDisi = false): AracOzeti[] {
   const sql = stokDisi
     ? `${OZET_SQL} WHERE a.stok_disi IS NOT NULL ORDER BY a.stok_disi_tarih DESC, a.model_metni`
     : `${OZET_SQL} WHERE a.stok_disi IS NULL ORDER BY a.model_grubu_sira, a.model_metni, a.sasi`
-  return (db.prepare(sql).all() as unknown as OzetSatiri[]).map(ozete)
+  const maliyetler = maliyetKurusHaritasi(db)
+  return (db.prepare(sql).all() as unknown as OzetSatiri[]).map((s) => ({ ...ozete(s), maliyetKurus: maliyetler.get(s.id) ?? null }))
 }
 
 export function aracDetayi(db: Db, id: number): AracDetayi {
@@ -126,9 +128,8 @@ export function aracDetayi(db: Db, id: number): AracDetayi {
   const ek = db
     .prepare(
       `SELECT odeme_turu, tahsis, animasyon_donemi, fatura_tarihi, fatura_tutari_kurus, kredi, notlar, yapilacak_uygulama,
-              model_grubu_elle, stok_disi_not, alis_kurus, katilim_kurus, anahtar_teslim_kurus, kasko_degeri_kurus,
-              mtv_kurus, ekp_kurus, bandrol_kurus, otv_orani_elle
-       FROM arac WHERE id = ?`
+              model_grubu_elle, stok_disi_not, ${MALIYET_KOLONLARI}
+       FROM arac a WHERE id = ?`
     )
     .get(id) as Record<string, string | number | null>
   const primler = db
@@ -149,6 +150,7 @@ export function aracDetayi(db: Db, id: number): AracDetayi {
     .all(id) as unknown as DurumGecmisiKaydi[]
   return {
     ...ozete(s),
+    maliyetKurus: maliyetKurusHaritasi(db).get(id) ?? null,
     odemeTuru: ek['odeme_turu'] as string | null,
     tahsis: ek['tahsis'] as string | null,
     animasyonDonemi: ek['animasyon_donemi'] as string | null,
@@ -161,8 +163,14 @@ export function aracDetayi(db: Db, id: number): AracDetayi {
     gecmis: gecmis.map((g) => ({ ...g })),
     modelGrubuElle: ek['model_grubu_elle'] === 1,
     ...(() => {
+      const ma = maliyetAyarlari(db)
       const maliyetGirdisi = maliyetGirdisiOku(ek)
-      return { maliyetGirdisi, maliyet: maliyetHesapla(maliyetGirdisi, maliyetAyarlari(db)) }
+      return {
+        maliyetGirdisi,
+        maliyet: maliyetHesapla(maliyetGirdisi, ma),
+        katilimDurumu: katilimSiniriDurumu(maliyetGirdisi.alisKurus, maliyetGirdisi.katilimKurus ?? 0, ma),
+        aracMaliyetiKurus: ek['arac_maliyeti_kurus'] as number | null
+      }
     })(),
     stokDisiNot: ek['stok_disi_not'] as string | null,
     degisiklikler: (
@@ -209,7 +217,7 @@ export function durumDegistir(
       farklariYaz(db, id, mevcut, { durum, danisman_id: danismanIdYeni }, 'elle', kullaniciId)
     }
     const s = db.prepare(`${OZET_SQL} WHERE a.id = ?`).get(id) as unknown as OzetSatiri
-    return ozete(s)
+    return { ...ozete(s), maliyetKurus: maliyetKurusHaritasi(db).get(s.id) ?? null }
   })
 }
 
@@ -237,13 +245,15 @@ export function araclariAktar(
     const alanlar = `sube, kanal, durum, bolum, model_metni, model_grubu_sira, model_yili, renk, danisman_id, musteri_adi,
       odeme_turu, tahsis, animasyon_donemi, dusum_ayi, fatura_tarihi, fatura_tutari_kurus, fiyat1, fiyat2, fiyat3,
       kredi, po_tutari_kurus, tahmini_katilim_kurus, notlar, yapilacak_uygulama, islem_baslama_tarihi,
-      odeme_tutari_kurus, lokasyon, marj_yuzde, anahtar_teslim_kurus, kasko_degeri_kurus, otv_orani_elle`
+      odeme_tutari_kurus, lokasyon, marj_yuzde, anahtar_teslim_kurus, kasko_degeri_kurus, otv_orani_elle, arac_maliyeti_kurus`
     const kolonlar = alanlar.split(',').map((a) => a.trim())
     const ekle = db.prepare(
       `INSERT INTO arac (sasi, ${alanlar}, kaynak) VALUES (?, ${kolonlar.map(() => '?').join(', ')}, '${secenek.kaynak}')`
     )
+    // Uygulamada elle girilen maliyet bilgileri, dosyada boşsa silinmez
+    const korunan = new Set(['anahtar_teslim_kurus', 'kasko_degeri_kurus', 'otv_orani_elle', 'marj_yuzde'])
     const guncelle = db.prepare(
-      `UPDATE arac SET ${kolonlar.map((a) => `${a} = ?`).join(', ')},
+      `UPDATE arac SET ${kolonlar.map((a) => (korunan.has(a) ? `${a} = COALESCE(?, ${a})` : `${a} = ?`)).join(', ')},
          stok_disi = NULL, stok_disi_tarih = NULL, stok_disi_not = NULL, guncelleme = datetime('now') WHERE id = ?`
     )
     const gecmis = db.prepare(
@@ -261,14 +271,22 @@ export function araclariAktar(
         a.sube, a.kanal, a.durum, a.bolum, a.modelMetni, grup, a.modelYili, a.renk, dId, a.musteriAdi,
         a.odemeTuru, a.tahsis, a.animasyonDonemi, a.dusumAyi, a.faturaTarihi, a.faturaTutariKurus, a.fiyat1, a.fiyat2,
         a.fiyat3, a.kredi, a.poTutariKurus, a.tahminiKatilimKurus, a.notlar, a.yapilacakUygulama, a.islemBaslamaTarihi,
-        a.odemeTutariKurus, a.lokasyon, a.marjYuzde, a.anahtarTeslimKurus, a.kaskoDegeriKurus, a.otvOraniElle
+        a.odemeTutariKurus, a.lokasyon, a.marjYuzde, a.anahtarTeslimKurus, a.kaskoDegeriKurus, a.otvOraniElle,
+        a.aracMaliyetiKurus
       ]
       let id: number
       if (mevcut) {
         id = mevcut['id'] as number
         guncelle.run(...degerler, id)
         sonuc.guncellenen++
-        farklariYaz(db, id, mevcut, Object.fromEntries(kolonlar.map((k, i) => [k, degerler[i] ?? null])), secenek.kaynak, kullaniciId)
+        farklariYaz(
+          db,
+          id,
+          mevcut,
+          Object.fromEntries(kolonlar.map((k, i) => [k, korunan.has(k) ? (degerler[i] ?? mevcut[k] ?? null) : (degerler[i] ?? null)])),
+          secenek.kaynak,
+          kullaniciId
+        )
         if (mevcut['stok_disi'] !== null) farklariYaz(db, id, { stok_disi: mevcut['stok_disi'] }, { stok_disi: null }, secenek.kaynak, kullaniciId)
         if (mevcut['durum'] !== a.durum || mevcut['danisman_id'] !== dId) {
           gecmis.run(id, mevcut['durum'] as string, a.durum, dId, kullaniciId)
@@ -280,6 +298,7 @@ export function araclariAktar(
         sonuc.eklenen++
       }
       primleriYaz(db, id, a.primler, mevcut ? secenek.kaynak : null, kullaniciId)
+      if (a.sube === 'ALTUNIZADE') varsayilanMaliyetBilgileri(db, id)
     }
     if (secenek.esitle) {
       const dosyadaki = new Set(araclar.map((a) => a.sasi))
@@ -296,6 +315,27 @@ export function araclariAktar(
   })
 }
 
+/**
+ * Altunizade aracında boş olan müşavirlik ve prim oranlarını ayardaki değerlerle doldurur (Excel'de bu bilgiler yok).
+ * Dolu olanlara dokunmaz; böylece ayar sonradan değişse de aracın değerleri değişmez.
+ */
+export function varsayilanMaliyetBilgileri(db: Db, id: number): void {
+  const ma = maliyetAyarlari(db)
+  db.prepare(
+    `UPDATE arac SET musavirlik_kurus = COALESCE(musavirlik_kurus, ?), perakende_primi_yuzde = COALESCE(perakende_primi_yuzde, ?),
+       bayi_kalite_primi_yuzde = COALESCE(bayi_kalite_primi_yuzde, ?), risturn_yuzde = COALESCE(risturn_yuzde, ?) WHERE id = ?`
+  ).run(
+    ma.varsayilanMusavirlikKurus,
+    yuzdeYap(ma.varsayilanPerakendePrimi),
+    yuzdeYap(ma.varsayilanBayiKalitePrimi),
+    yuzdeYap(ma.varsayilanRisturn),
+    id
+  )
+}
+
+/** 0,015 → 1,5 (kayan nokta artığı olmadan) */
+export const yuzdeYap = (oran: number): number => Number((oran * 100).toFixed(6))
+
 function raporAraclari(db: Db): RaporAraci[] {
   return db
     .prepare(
@@ -305,27 +345,72 @@ function raporAraclari(db: Db): RaporAraci[] {
     .all() as unknown as RaporAraci[]
 }
 
+/**
+ * Maliyet hesabının araç sütunları (`a` = arac). Alış = Fatura Tutarı; katılım = prim kalemleri + PO tutarı
+ * (stok Excel'indeki Toplam Prim, AN).
+ */
+const MALIYET_KOLONLARI = `a.sube, a.durum, a.fatura_tutari_kurus, a.anahtar_teslim_kurus, a.kasko_degeri_kurus, a.mtv_kurus,
+  a.musavirlik_kurus, a.perakende_primi_yuzde, a.bayi_kalite_primi_yuzde, a.risturn_yuzde, a.otv_orani_elle,
+  a.arac_maliyeti_kurus,
+  (SELECT COALESCE(SUM(p.tutar_kurus), 0) FROM arac_prim p WHERE p.arac_id = a.id) + COALESCE(a.po_tutari_kurus, 0) AS katilim_toplam`
+
 function maliyetGirdisiOku(s: Record<string, string | number | null>): MaliyetGirdisi {
   const n = (k: string) => (s[k] === null || s[k] === undefined ? null : Number(s[k]))
   return {
-    alisKurus: n('alis_kurus'),
-    katilimKurus: n('katilim_kurus'),
+    alisKurus: n('fatura_tutari_kurus'),
+    katilimKurus: n('katilim_toplam') ?? 0,
     anahtarTeslimKurus: n('anahtar_teslim_kurus'),
     kaskoKurus: n('kasko_degeri_kurus'),
     mtvKurus: n('mtv_kurus'),
-    ekpKurus: n('ekp_kurus'),
-    bandrolKurus: n('bandrol_kurus'),
+    musavirlikKurus: n('musavirlik_kurus'),
+    perakendePrimiYuzde: n('perakende_primi_yuzde'),
+    bayiKalitePrimiYuzde: n('bayi_kalite_primi_yuzde'),
+    risturnYuzde: n('risturn_yuzde'),
     otvOraniElle: n('otv_orani_elle')
   }
+}
+
+export interface StoktakiMaliyet {
+  sube: Sube
+  durum: Durum
+  /** Altunizade: hesaplanan; Bodrum: null */
+  sonuc: MaliyetSonucu | null
+  /** Bodrum: dosyadaki araç maliyeti */
+  bodrumMaliyetiKurus: number | null
+}
+
+/** Liste için araç başına tek maliyet: Altunizade hesaplanan toplam maliyet, Bodrum dosyadaki maliyet. */
+function maliyetKurusHaritasi(db: Db): Map<number, number | null> {
+  const ma = maliyetAyarlari(db)
+  const satirlar = db.prepare(`SELECT a.id, ${MALIYET_KOLONLARI} FROM arac a`).all() as Record<string, string | number | null>[]
+  return new Map(
+    satirlar.map((s) => [
+      s['id'] as number,
+      s['sube'] === 'BODRUM' ? ((s['arac_maliyeti_kurus'] as number | null) ?? null) : maliyetHesapla(maliyetGirdisiOku(s), ma).toplamMaliyet
+    ])
+  )
+}
+
+/** Stoktaki her aracın maliyeti: Altunizade hesaplanır, Bodrum dosyadan gelir. */
+export function stoktakiMaliyetler(db: Db): StoktakiMaliyet[] {
+  const ma = maliyetAyarlari(db)
+  const satirlar = db.prepare(`SELECT ${MALIYET_KOLONLARI} FROM arac a WHERE a.stok_disi IS NULL`).all() as Record<string, string | number | null>[]
+  return satirlar.map((s) => {
+    const sube = s['sube'] as Sube
+    return {
+      sube,
+      durum: s['durum'] as Durum,
+      sonuc: sube === 'ALTUNIZADE' ? maliyetHesapla(maliyetGirdisiOku(s), ma) : null,
+      bodrumMaliyetiKurus: sube === 'BODRUM' ? ((s['arac_maliyeti_kurus'] as number | null) ?? null) : null
+    }
+  })
 }
 
 /** Genel bakıştaki stok yönetim paneli ve maliyet hesabı durumu (stoktaki araçlar). */
 export function panelOzeti(db: Db) {
   const satirlar = db
     .prepare(
-      `SELECT sube, bolum, tahsis, animasyon_donemi, lokasyon, alis_kurus, katilim_kurus, anahtar_teslim_kurus,
-              kasko_degeri_kurus, mtv_kurus, ekp_kurus, bandrol_kurus, otv_orani_elle
-       FROM arac WHERE stok_disi IS NULL`
+      `SELECT sube, bolum, tahsis, animasyon_donemi, lokasyon FROM arac WHERE stok_disi IS NULL`
     )
     .all() as Record<string, string | number | null>[]
   const ayarlar = panelAyarlari(db)
@@ -339,12 +424,12 @@ export function panelOzeti(db: Db) {
     })),
     ayarlar
   )
-  const ma = maliyetAyarlari(db)
-  const maliyet = { hesaplanan: 0, eksik: 0, uyarili: 0, toplam: satirlar.length }
-  for (const s of satirlar) {
-    const r = maliyetHesapla(maliyetGirdisiOku(s), ma)
-    if (r.eksik.length) maliyet.eksik++
-    else if (r.uyarilar.length) maliyet.uyarili++
+  // Maliyet hesabı yalnızca Altunizade araçlarında yapılır
+  const altunizade = stoktakiMaliyetler(db).filter((m) => m.sonuc !== null)
+  const maliyet = { hesaplanan: 0, eksik: 0, uyarili: 0, toplam: altunizade.length }
+  for (const { sonuc: r } of altunizade) {
+    if (r!.eksik.length) maliyet.eksik++
+    else if (r!.uyarilar.length) maliyet.uyarili++
     else maliyet.hesaplanan++
   }
   return { panel, ayarlar, maliyet }

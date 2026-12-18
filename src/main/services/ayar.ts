@@ -2,7 +2,7 @@ import type { Db } from '../db/baglanti'
 import { YEDEK_SAKLAMA_ADEDI, type Tema } from '@shared/sabitler'
 import type { RaporSecenekleri, UygulamaAyarlari } from '@shared/ipc'
 import { VARSAYILAN_RAPOR_SECENEKLERI } from '@shared/ipc'
-import { VARSAYILAN_MALIYET_AYARLARI, type MaliyetAyarlari } from '../../domain/maliyet'
+import { maliyetAyarlariniOku, type MaliyetAyarlari } from '../../domain/maliyet'
 import { VARSAYILAN_PANEL_AYARLARI, type PanelAyarlari } from '../../domain/panel'
 
 export function ayarGetir(db: Db, anahtar: string): string | null {
@@ -60,8 +60,14 @@ function jsonAyar<T extends object>(db: Db, anahtar: string, varsayilan: T): T {
   }
 }
 
-/** Maliyet oranları, ÖTV dilimleri ve varsayılan masraflar (IS-KURALLARI §16) */
-export const maliyetAyarlari = (db: Db): MaliyetAyarlari => jsonAyar(db, 'maliyet.ayarlar', VARSAYILAN_MALIYET_AYARLARI)
+/** ÖTV dilimleri, sabit masraflar ve yeni araca hazır gelen oranlar (IS-KURALLARI §16) */
+export function maliyetAyarlari(db: Db): MaliyetAyarlari {
+  try {
+    return maliyetAyarlariniOku(JSON.parse(ayarGetir(db, 'maliyet.ayarlar') ?? '{}') as Record<string, unknown>)
+  } catch {
+    return maliyetAyarlariniOku({})
+  }
+}
 export function maliyetAyarlariKaydet(db: Db, a: MaliyetAyarlari): MaliyetAyarlari {
   ayarKaydet(db, 'maliyet.ayarlar', JSON.stringify(a))
   return maliyetAyarlari(db)

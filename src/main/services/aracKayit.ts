@@ -44,11 +44,11 @@ const KOLON: Record<Exclude<keyof AracFormVerisi, 'primler' | 'danismanId' | 'mo
   anahtarTeslimKurus: 'anahtar_teslim_kurus',
   kaskoDegeriKurus: 'kasko_degeri_kurus',
   otvOraniElle: 'otv_orani_elle',
-  alisKurus: 'alis_kurus',
-  katilimKurus: 'katilim_kurus',
   mtvKurus: 'mtv_kurus',
-  ekpKurus: 'ekp_kurus',
-  bandrolKurus: 'bandrol_kurus'
+  musavirlikKurus: 'musavirlik_kurus',
+  perakendePrimiYuzde: 'perakende_primi_yuzde',
+  bayiKalitePrimiYuzde: 'bayi_kalite_primi_yuzde',
+  risturnYuzde: 'risturn_yuzde'
 }
 
 function satirOku(db: Db, id: number): Satir {

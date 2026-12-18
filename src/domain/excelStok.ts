@@ -234,6 +234,7 @@ export function stokSayfasiniAyristir(
       anahtarTeslimKurus: kurus(h(c.anahtarTeslim)),
       kaskoDegeriKurus: kurus(h(c.kasko)),
       otvOraniElle: otvHucre && !otvHucre.formul ? sayi(otvHucre) : null,
+      aracMaliyetiKurus: null,
       primler: primSutunlari
         .map((p) => ({ kalem: p.ad, tutarKurus: kurus(satir[p.sutun]) ?? 0 }))
         .filter((p) => p.tutarKurus !== 0)

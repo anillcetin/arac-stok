@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { maliyetHesapla, type MaliyetAyarlari } from '../../../domain/maliyet'
+import { katilimSiniriDurumu, maliyetHesapla, type MaliyetAyarlari } from '../../../domain/maliyet'
 import type { PanelAyarlari } from '../../../domain/panel'
 import { cagir, hataMesaji } from '../api'
 import { Dugme, Kart, Uyari } from '../bilesenler/ui'
 import { MaliyetSonucuGoster } from '../bilesenler/maliyet'
 import { sayiOku } from '../bicim'
 
-/** Tanımlar > Hesap ayarları: maliyet oranları, ÖTV dilimleri, varsayılan masraflar, hesap makinesi, panel hedefleri. */
+/** Tanımlar > Hesap ayarları: vergi oranları, ÖTV dilimleri, EKP, yeni araca hazır gelen değerler, hesap makinesi, panel hedefleri. */
 
 const girdi = 'h-9 px-2.5 rounded-lg border border-cizgi bg-kart text-yazi text-[13px] outline-none focus:border-vurgu w-full'
 const tlMetin = (k: number) => (k / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 })
@@ -16,22 +16,20 @@ function sayi(s: string): number | null {
   return n === null || Number.isNaN(n) ? null : n
 }
 
-type OranAlani = 'perakendePrimi' | 'bayiKalitePrimi' | 'risturn' | 'kdv' | 'noter' | 'katilimSiniri' | 'ustOran'
-type TlAlani = 'asgariOtvKurus' | 'varsayilanMtvKurus' | 'varsayilanEkpKurus' | 'varsayilanBandrolKurus'
+type OranAlani = 'kdv' | 'noter' | 'katilimSiniri' | 'ustOran' | 'varsayilanPerakendePrimi' | 'varsayilanBayiKalitePrimi' | 'varsayilanRisturn'
+type TlAlani = 'ekpKurus' | 'varsayilanMusavirlikKurus'
 const ORANLAR: [OranAlani, string][] = [
-  ['perakendePrimi', 'Perakende primi'],
-  ['bayiKalitePrimi', 'Bayi kalite primi'],
-  ['risturn', 'Risturn'],
   ['kdv', 'KDV oranı'],
   ['noter', 'Noter oranı (kasko üzerinden)'],
   ['katilimSiniri', 'Katılımın matrahtan düşülebilecek sınırı'],
-  ['ustOran', 'Son dilimin üstü ÖTV oranı']
+  ['ustOran', 'Son dilimin üstü ÖTV oranı'],
+  ['varsayilanPerakendePrimi', 'Yeni araçta perakende primi'],
+  ['varsayilanBayiKalitePrimi', 'Yeni araçta bayi kalite primi'],
+  ['varsayilanRisturn', 'Yeni araçta risturn']
 ]
 const TUTARLAR: [TlAlani, string][] = [
-  ['asgariOtvKurus', 'Asgari ÖTV tutarı'],
-  ['varsayilanMtvKurus', 'Varsayılan MTV'],
-  ['varsayilanEkpKurus', 'Varsayılan EKP'],
-  ['varsayilanBandrolKurus', 'Varsayılan bandrol']
+  ['ekpKurus', 'EKP (tüm araçlarda)'],
+  ['varsayilanMusavirlikKurus', 'Yeni araçta müşavirlik']
 ]
 
 function MaliyetAyarFormu({ ayar, onKaydedildi }: { ayar: MaliyetAyarlari; onKaydedildi: (a: MaliyetAyarlari) => void }) {
@@ -66,7 +64,7 @@ function MaliyetAyarFormu({ ayar, onKaydedildi }: { ayar: MaliyetAyarlari; onKay
     a.dilimler = dilimler
     try {
       onKaydedildi(await cagir('ayar:maliyetKaydet', a))
-      setMesaj({ tur: 'ok', metin: 'Kaydedildi. Tüm araçların hesabı yeni ayarlarla yapılır.' })
+      setMesaj({ tur: 'ok', metin: 'Kaydedildi. Vergi oranları, dilimler ve EKP tüm araçlara uygulanır; prim oranları ve müşavirlik yalnızca yeni araçlara hazır gelir.' })
     } catch (e) {
       setMesaj({ tur: 'hata', metin: hataMesaji(e) })
     }
@@ -76,7 +74,10 @@ function MaliyetAyarFormu({ ayar, onKaydedildi }: { ayar: MaliyetAyarlari; onKay
     <Kart className="flex-[1_1_420px] flex flex-col gap-3">
       <div>
         <h2 className="text-base font-semibold m-0">Maliyet ve ÖTV ayarları</h2>
-        <p className="text-[13px] text-soluk mt-1 mb-0">Sade_OTV_Renkli hesabındaki sabitler. Değişince tüm araçların hesabı yeni değerlerle yapılır.</p>
+        <p className="text-[13px] text-soluk mt-1 mb-0">
+          Vergi oranları, ÖTV dilimleri ve EKP tüm araçların hesabına uygulanır. "Yeni araçta" yazan değerler yalnızca yeni
+          eklenen ve Excel'den gelen araçlara hazır gelir; aracın kendi değeri araç formundan değiştirilir.
+        </p>
       </div>
       {mesaj && <Uyari tur={mesaj.tur}>{mesaj.metin}</Uyari>}
       <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[13px]">
@@ -117,10 +118,18 @@ function MaliyetAyarFormu({ ayar, onKaydedildi }: { ayar: MaliyetAyarlari; onKay
   )
 }
 
-const ORNEK = { alis: '1.198.958', katilim: '119.895,80', at: '2.349.600', kasko: '3.308.200', mtv: '6.014', ekp: '791', bandrol: '5.150', elle: '' }
+const ORNEK = {
+  alis: '1.198.958', katilim: '119.895,80', at: '2.349.600', kasko: '3.308.200', mtv: '6.014', musavirlik: '5.150',
+  perakende: '3', bayi: '1', risturn: '1,5', elle: ''
+}
 
 function HesapMakinesi({ ayar }: { ayar: MaliyetAyarlari }) {
-  const [g, setG] = useState({ alis: '', katilim: '', at: '', kasko: '', mtv: '', ekp: '', bandrol: '', elle: '' })
+  const bos = () => ({
+    alis: '', katilim: '', at: '', kasko: '', mtv: '', musavirlik: tlMetin(ayar.varsayilanMusavirlikKurus),
+    perakende: yuzdeMetin(ayar.varsayilanPerakendePrimi), bayi: yuzdeMetin(ayar.varsayilanBayiKalitePrimi),
+    risturn: yuzdeMetin(ayar.varsayilanRisturn), elle: ''
+  })
+  const [g, setG] = useState(bos)
   const kurus = (s: string) => {
     const n = sayi(s)
     return n === null ? null : Math.round(n * 100)
@@ -134,8 +143,10 @@ function HesapMakinesi({ ayar }: { ayar: MaliyetAyarlari }) {
           anahtarTeslimKurus: kurus(g.at),
           kaskoKurus: kurus(g.kasko),
           mtvKurus: kurus(g.mtv),
-          ekpKurus: kurus(g.ekp),
-          bandrolKurus: kurus(g.bandrol),
+          musavirlikKurus: kurus(g.musavirlik),
+          perakendePrimiYuzde: sayi(g.perakende),
+          bayiKalitePrimiYuzde: sayi(g.bayi),
+          risturnYuzde: sayi(g.risturn),
           otvOraniElle: sayi(g.elle)
         },
         ayar
@@ -143,13 +154,15 @@ function HesapMakinesi({ ayar }: { ayar: MaliyetAyarlari }) {
     [g, ayar]
   )
   const alanlar: [keyof typeof g, string][] = [
-    ['alis', 'Nissan alış fiyatı'],
-    ['katilim', 'Distribütör katılımı'],
+    ['alis', 'Fatura tutarı = Nissan alış'],
+    ['katilim', 'Toplam katılım (kalemler + PO)'],
     ['at', 'Anahtar teslim fiyatı'],
     ['kasko', 'Kasko değeri'],
-    ['mtv', 'MTV (boşsa varsayılan)'],
-    ['ekp', 'EKP (boşsa varsayılan)'],
-    ['bandrol', 'Bandrol (boşsa varsayılan)'],
+    ['mtv', 'MTV'],
+    ['musavirlik', 'Müşavirlik'],
+    ['perakende', 'Perakende primi (%)'],
+    ['bayi', 'Bayi kalite primi (%)'],
+    ['risturn', 'Risturn (%)'],
     ['elle', 'ÖTV oranı elle (%)']
   ]
   return (
@@ -172,7 +185,11 @@ function HesapMakinesi({ ayar }: { ayar: MaliyetAyarlari }) {
             </label>
           ))}
         </div>
-        <div className="flex-[1_1_260px]">
+        <div className="flex-[1_1_260px] flex flex-col gap-2">
+          {(() => {
+            const sinir = katilimSiniriDurumu(kurus(g.alis), kurus(g.katilim) ?? 0, ayar)
+            return sinir && <Uyari tur={sinir.tur === 'asti' ? 'hata' : sinir.tur === 'sinirda' ? 'ok' : 'bilgi'}>{sinir.metin}</Uyari>
+          })()}
           <MaliyetSonucuGoster r={r} tam />
         </div>
       </div>

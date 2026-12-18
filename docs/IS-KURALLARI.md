@@ -281,27 +281,46 @@ Kod: `services/aracKayit.ts`, `services/aracGecmisi.ts`, ekran `AracStoku.tsx` +
 - **Renk görseli:** model grubu + renk (renk adı Türkçe büyük harfle eşleşir) için ayrı görsel; araçta önce model + renk görseli, yoksa model görseli, o da yoksa renkli çizim. Renk listesi stoktaki araçlardan gelir.
 
 ## 16. Maliyet ve ÖTV hesabı
-Kaynak: `Sade_OTV_Renkli.xlsx` (tek araçlık hesap sayfası; repoya konmaz). Eski stok Excel'indeki maliyet/marj formüllerinin yerine bu model kullanılacak.
-Karar (17.12.2026): stok Excel'inde AN (Toplam Prim) sütunundan sonraki hiçbir sütun kullanılmayacak; o sütunlardaki hesaplar (%10 prim, marj, matrah, ÖTV, maliyet…) yerine bu model geçer. Bu yüzden `ACIK-SORULAR.md`'deki 2, 3, 4 ve 5. sorular kapandı.
+Kaynak: `Sade_OTV_Renkli.xlsx` (tek araçlık hesap sayfası; repoya konmaz). Eski stok Excel'indeki maliyet/marj formüllerinin yerine bu model kullanılır.
+Karar (17.12.2026): stok Excel'inde AN (Toplam Prim) sütunundan sonraki hiçbir sütun kullanılmaz.
+Kullanıcı cevapları (18.12.2026) ile kesinleşen kurallar:
 
-Girdiler (araç başına): Nissan alış fiyatı, distribütör katılımı, anahtar teslim fiyatı, kasko değeri, MTV, EKP, bandrol. Oranlar (genel ayar): perakende primi %3, bayi kalite primi %1, risturn %1,5, KDV %20, noter %0,2 (kasko üzerinden), asgari ÖTV tutarı 100.000 (dosyada "varsayım").
+| Girdi | Kaynak | Not |
+|---|---|---|
+| Nissan alış fiyatı | Fatura Tutarı (stok Excel'i G) | Ayrı alan yok |
+| Distribütör katılımı | Katılım (prim) kalemleri + PO tutarı | Excel'deki AN = SUM(AA:AM) + R; uygulama kendisi toplar, elle girilmez |
+| Anahtar teslim, kasko | Araçta elle | Excel'de varsa gelir; dosyada boşsa uygulamadaki değer silinmez |
+| MTV | Araçta elle, zorunlu | Excel modelindeki "bandrol" da MTV'dir; ayrı bandrol yok |
+| Müşavirlik | Araçta, yeni araca ayardan hazır gelir (5.150 TL) | Modeldeki B10 ("Bandrol" yazıyor) aslında müşavirlik |
+| EKP | Ayar, tüm araçlarda aynı (791 TL) | Araçta girilmez |
+| Perakende / bayi kalite / risturn % | Araçta, yeni araca ayardan hazır gelir (3 / 1 / 1,5) | Ayar değişse de eski araçların kârı değişmez |
+| ÖTV oranı (elle) | Araçta, ticari araçta | Dilimler güncel |
+
+MTV, müşavirlik, fatura tutarı, anahtar teslim, kasko ya da oranlardan biri boşsa hesap yapılmaz ve "… girilmedi" yazılır.
+Asgari ÖTV tutarı yok: dosyadaki B16 (100.000, "varsayım") aslında son dilimin %100 oranıydı.
 
 1. Net alış = alış − katılım
 2. Asgari ÖTV matrahı = alış − min(max(katılım, 0), alış × %10) (katılımın %10'u aşan kısmı matrahtan düşmez)
 3. Alış ÖTV oranı: matrah ≤ 650.000 → %70, ≤ 900.000 → %75, ≤ 1.100.000 → %80, ≤ 1.650.000 → %90, üstü %100
-4. Toplam masraf = MTV + EKP + bandrol + kasko × noter oranı
+4. Toplam masraf = MTV + EKP + müşavirlik + kasko × noter oranı
 5. Fatura bedeli = anahtar teslim − toplam masraf; satış KDV matrahı = fatura bedeli / (1 + KDV)
 6. Satış ÖTV oranı = max(alış oranı, KDV matrahına göre oran); eşikler ÖTV dahil: 650.000×1,70 / 900.000×1,75 / 1.100.000×1,80 / 1.650.000×1,90
 7. Geriye hesaplanan matrah = KDV matrahı / (1 + satış oranı); nihai matrah = max(asgari matrah, geriye hesaplanan)
-8. Satış ÖTV = max(asgari ÖTV, nihai matrah × oran) — şu durumlarda hesap geçersiz (dosyada boş + kırmızı): katılım < 0 ya da > alış, fatura bedeli ≤ 0, nihai matrahın baremi oranla tutmuyor, KDV matrahı ÖTV'den küçük
-9. Net satış = KDV matrahı − ÖTV; normal kâr/zarar = net satış − net alış; risturn hariç = + net alış × (perakende + bayi kalite); tüm primler dahil = + net alış × risturn
-10. Toplam maliyet (vergili) = (net alış + max(asgari ÖTV, asgari matrah × alış oranı)) × (1 + KDV) + toplam masraf
-Örnek (dosyadaki değerler): alış 1.198.958, katılım 119.895,80, anahtar teslim 2.349.600, kasko 3.308.200 → oran %80, ÖTV 863.343,93, normal kâr 117,70, tüm primler dahil 59.466,12.
-Dosyadaki not: ithalat matrahı kontrolü yok.
+8. Satış ÖTV = nihai matrah × oran — geçersiz (dosyada boş + kırmızı): katılım < 0 ya da > alış, fatura bedeli ≤ 0, nihai matrahın baremi oranla tutmuyor, KDV matrahı ÖTV'den küçük
+9. Net satış = KDV matrahı − ÖTV; normal kâr/zarar = net satış − net alış; risturn hariç = + net alış × (perakende + bayi kalite); tüm primler dahil = + net alış × risturn (oranlar araçtan)
+10. Toplam maliyet (vergili) = (net alış + asgari matrah × alış oranı) × (1 + KDV) + toplam masraf
+Örnek (dosyadaki değerler, MTV 6.014, EKP 791, müşavirlik 5.150): alış 1.198.958, katılım 119.895,80, anahtar teslim 2.349.600, kasko 3.308.200 → oran %80, ÖTV 863.343,93, normal kâr 117,70, tüm primler dahil 59.466,12, toplam maliyet 2.349.345,75.
 
-Uygulamada (Faz 9): `domain/maliyet.ts` (hücre adları yorumlarda), tutarlar kuruş, ROUND = kuruşa yuvarlama (yarım sıfırdan uzağa).
-- Altın test `tests/golden/maliyet.test.ts`: dosya 245 senaryoyla (örnek araç, rastgele araçlar, dilim sınırları ±1 kuruş, hatalı girdiler) LibreOffice'te yeniden hesaplatıldı (`maliyet-excel.json`, uydurma veri); 16 hücrenin hepsi kuruşu kuruşuna aynı.
-- Araç girdileri (migration 7): alış, katılım, MTV, EKP, bandrol + mevcut anahtar teslim, kasko, ÖTV oranı (elle). Zorunlu: alış, anahtar teslim, kasko; katılım boşsa 0.
-- **Uygulamaya özgü eklemeler:** MTV / EKP / bandrol araçta boşsa ayardaki varsayılan kullanılır (dosyadaki değerler: 6.014 / 791 / 5.150) ve bu belirtilir. "ÖTV oranı (elle)" doluysa (ticari araç) alış ve satış oranı bu olur, barem denetimi yapılmaz.
-- Oranlar, asgari ÖTV, %10 sınırı, dilimler ve varsayılan masraflar Tanımlar > Hesap ayarları'ndan değişir (`maliyet.ayarlar`); orada aynı hesabı deneyen bir hesap makinesi var.
-- Araç formunda canlı önizleme, araç detayında "Maliyet ve ÖTV" bölümü; geçersizse nedenleri yazılır (Excel'deki kırmızı hücre).
+**%10 sınırı bilgisi:** fatura tutarı girildiği anda katılımın alışa oranı gösterilir: altındaysa sınıra kalan tutar, eşitse "ulaştı", aşarsa aşan tutar ve matrahta yalnızca %10'un dikkate alındığı yazılır (`katilimSiniriDurumu`).
+
+Uygulamada: `domain/maliyet.ts` (hücre adları yorumlarda), tutarlar kuruş, ROUND = kuruşa yuvarlama (yarım sıfırdan uzağa).
+- Altın test `tests/golden/maliyet.test.ts`: 245 senaryo (araç bazında farklı prim oranlarıyla) LibreOffice'te yeniden hesaplatıldı (`maliyet-excel.json`, üretim `maliyet-uret/`, uydurma veri); 16 hücrenin hepsi kuruşu kuruşuna aynı.
+- Migration 8: `bandrol_kurus` → `musavirlik_kurus`; araç bazında `perakende_primi_yuzde`, `bayi_kalite_primi_yuzde`, `risturn_yuzde` (mevcut Altunizade araçlarına o anki ayar yazıldı); `alis_kurus` boş fatura tutarına kopyalandı (`alis_kurus`, `katilim_kurus`, `ekp_kurus` artık kullanılmıyor). Excel'den gelen Altunizade aracında boş müşavirlik/oranlar ayardan dolar.
+- Ayarlar (`maliyet.ayarlar`): KDV, noter, %10 sınırı, dilimler, üst oran, EKP, yeni araç varsayılanları; eski kayıt `maliyetAyarlariniOku` ile çevrilir.
+- Ekranlar: araç formunda "Katılım (kalemler + PO tutarı)" bölümü (toplam + %10 bilgisi) ve canlı önizleme; araç detayında katılım kalemleri, %10 bilgisi, maliyet; listede "Maliyet" sütunu (Altunizade: toplam maliyet, Bodrum: dosyadaki maliyet); Hesap ayarları'nda hesap makinesi.
+
+### 16.1 Bodrum araç maliyeti
+Bodrum dosyasındaki "ARAÇ MAALİYETİ" (T) okunur (`arac_maliyeti_kurus`); Bodrum araçlarında maliyet hesaplanmaz, bu değer gösterilir. Aralık 2026'da 51 aracın 33'ünde değer var (toplam 76.159.630 TL). "ÖTV" başlıklı Q sütunu açıklamadır (ödeme notu); nota "Açıklama: …" olarak düşer, hesaba girmez.
+
+### 16.2 Rapordaki maliyet özeti
+Aylık raporda "Maliyet özeti" (seçenek `maliyet`): şube başına stoktaki araç, maliyeti bilinen araç, toplam maliyet, boştakilerin maliyeti; Altunizade için tüm primler dahil kâr toplamı. Bilgisi eksik araçlar toplama girmez ve sayısı yazılır. Ay sonu kaydına girer (18.12.2026 öncesi kayıtlarda yok). Excel çıktısında aynı tablo ve stok listesinde "Maliyet (TL)" sütunu.

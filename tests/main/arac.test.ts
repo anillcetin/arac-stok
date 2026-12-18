@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { veritabaniAc } from '../../src/main/db/baglanti'
-import { migrate } from '../../src/main/db/migrations'
+import { migrate, MIGRATIONS } from '../../src/main/db/migrations'
 import {
   aracDetayi,
   aracListesi,
@@ -35,7 +35,7 @@ function arac(p: Partial<AracGirdisi> & Pick<AracGirdisi, 'sasi'>): AracGirdisi 
     dusumAyi: null, faturaTarihi: null, faturaTutariKurus: null, fiyat1: null, fiyat2: null, fiyat3: null, kredi: null,
     poTutariKurus: null, tahminiKatilimKurus: null, notlar: null, yapilacakUygulama: null, islemBaslamaTarihi: null,
     odemeTutariKurus: null, lokasyon: null, marjYuzde: null, anahtarTeslimKurus: null, kaskoDegeriKurus: null,
-    otvOraniElle: null, primler: [], ...p
+    otvOraniElle: null, aracMaliyetiKurus: null, primler: [], ...p
   }
 }
 
@@ -304,5 +304,43 @@ describe('Bodrum okuma', () => {
       'BODRUM:İBRAHİM:2',
       'ALTUNIZADE:İBRAHİM:1'
     ])
+  })
+})
+
+describe('maliyet bilgileri (18.12.2026 kuralları)', () => {
+  it('v8 migration: bandrol → müşavirlik, oranlar ayardan, alış → fatura tutarı', () => {
+    const d = veritabaniAc(':memory:')
+    migrate(d, MIGRATIONS.slice(0, 7))
+    d.prepare("INSERT INTO ayar (anahtar, deger) VALUES ('maliyet.ayarlar', ?)").run(
+      JSON.stringify({ perakendePrimi: 0.025, bayiKalitePrimi: 0.01, risturn: 0.015, varsayilanBandrolKurus: 400_000 })
+    )
+    const ekle = d.prepare(
+      `INSERT INTO arac (sasi, sube, kanal, durum, model_metni, model_grubu_sira, fatura_tutari_kurus, alis_kurus, bandrol_kurus)
+       VALUES (?, ?, 'AB', 'BOSTA', 'JUKE', 0, ?, ?, ?)`
+    )
+    ekle.run('A1', 'ALTUNIZADE', null, 100_000_000, 515_000)
+    ekle.run('A2', 'ALTUNIZADE', 90_000_000, null, null)
+    ekle.run('B1', 'BODRUM', null, null, null)
+    migrate(d)
+    const satir = (sasi: string) => d.prepare('SELECT * FROM arac WHERE sasi = ?').get(sasi) as Record<string, unknown>
+    expect(satir('A1')).toMatchObject({ fatura_tutari_kurus: 100_000_000, musavirlik_kurus: 515_000, perakende_primi_yuzde: 2.5, bayi_kalite_primi_yuzde: 1, risturn_yuzde: 1.5 })
+    expect(satir('A2')).toMatchObject({ fatura_tutari_kurus: 90_000_000, musavirlik_kurus: 400_000 })
+    expect(satir('B1')).toMatchObject({ musavirlik_kurus: null, perakende_primi_yuzde: null })
+  })
+
+  it('Excel aktarımı: elle girilen maliyet bilgisi silinmez, eksik müşavirlik/oranlar ayardan dolar; Bodrum maliyeti okunur', () => {
+    const d = db()
+    araclariAktar(d, [arac({ sasi: 'S1', anahtarTeslimKurus: 200_000_000 })], null, null)
+    d.prepare('UPDATE arac SET kasko_degeri_kurus = 250_000_000, mtv_kurus = 601_400, musavirlik_kurus = 600_000 WHERE sasi = ?').run('S1')
+    araclariAktar(d, [arac({ sasi: 'S1', anahtarTeslimKurus: null, kaskoDegeriKurus: null })], null, null)
+    const id = (d.prepare("SELECT id FROM arac WHERE sasi = 'S1'").get() as { id: number }).id
+    const g = aracDetayi(d, id).maliyetGirdisi
+    expect(g).toMatchObject({ anahtarTeslimKurus: 200_000_000, kaskoKurus: 250_000_000, mtvKurus: 601_400, musavirlikKurus: 600_000 })
+    expect(g).toMatchObject({ perakendePrimiYuzde: 3, bayiKalitePrimiYuzde: 1, risturnYuzde: 1.5 })
+
+    araclariAktar(d, [arac({ sasi: 'B1', sube: 'BODRUM', aracMaliyetiKurus: 176_400_000 })], null, null, { kaynak: 'bodrum', esitle: 'BODRUM' })
+    const b = aracDetayi(d, (d.prepare("SELECT id FROM arac WHERE sasi = 'B1'").get() as { id: number }).id)
+    expect(b.aracMaliyetiKurus).toBe(176_400_000)
+    expect(b.maliyetGirdisi.musavirlikKurus).toBeNull()
   })
 })

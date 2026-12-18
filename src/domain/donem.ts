@@ -1,3 +1,4 @@
+import type { MaliyetOzeti } from './maliyet'
 import type { AylikRapor, SubeIkilisi } from './rapor'
 import { adAnahtari } from './metin'
 
@@ -9,6 +10,8 @@ import { adAnahtari } from './metin'
 export interface RaporAnligi {
   rapor: AylikRapor
   modeller: string[]
+  /** 18.12.2026 öncesi kaydedilen ay sonlarında yok */
+  maliyet?: MaliyetOzeti
 }
 
 export const AY_ADLARI = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']

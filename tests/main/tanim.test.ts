@@ -31,7 +31,7 @@ const arac = (sasi: string, p: Partial<AracGirdisi> = {}): AracGirdisi => ({
   dusumAyi: null, faturaTarihi: null, faturaTutariKurus: null, fiyat1: null, fiyat2: null, fiyat3: null, kredi: null,
   poTutariKurus: null, tahminiKatilimKurus: null, notlar: null, yapilacakUygulama: null, islemBaslamaTarihi: null,
   odemeTutariKurus: null, lokasyon: null, marjYuzde: null, anahtarTeslimKurus: null, kaskoDegeriKurus: null,
-  otvOraniElle: null, primler: [], ...p
+  otvOraniElle: null, aracMaliyetiKurus: null, primler: [], ...p
 })
 
 describe('danışmanlar', () => {

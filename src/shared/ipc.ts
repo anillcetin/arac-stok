@@ -60,32 +60,30 @@ const aracFormSema = z.object({
   anahtarTeslimKurus: kurusN,
   kaskoDegeriKurus: kurusN,
   otvOraniElle: z.number().min(0).max(500).nullable(),
-  alisKurus: kurusN,
-  katilimKurus: kurusN,
   mtvKurus: kurusN,
-  ekpKurus: kurusN,
-  bandrolKurus: kurusN,
+  musavirlikKurus: kurusN,
+  perakendePrimiYuzde: z.number().min(0).max(100).nullable(),
+  bayiKalitePrimiYuzde: z.number().min(0).max(100).nullable(),
+  risturnYuzde: z.number().min(0).max(100).nullable(),
   primler: z.array(z.object({ kalem: z.string().trim().min(1).max(120), tutarKurus: z.number().int().min(-1e13).max(1e13) })).max(50)
 })
 
 const oranSema = z.number().min(0).max(1)
 const maliyetAyarSema = z.object({
-  perakendePrimi: oranSema,
-  bayiKalitePrimi: oranSema,
-  risturn: oranSema,
   kdv: oranSema,
   noter: oranSema,
   katilimSiniri: oranSema,
-  asgariOtvKurus: z.number().int().min(0).max(1e12),
   dilimler: z
     .array(z.object({ sinirKurus: z.number().int().positive().max(1e13), oran: z.number().min(0).max(5) }))
     .min(1)
     .max(10)
     .refine((d) => d.every((x, i) => i === 0 || x.sinirKurus > d[i - 1]!.sinirKurus), 'ÖTV dilim sınırları artan sırada olmalı.'),
   ustOran: z.number().min(0).max(5),
-  varsayilanMtvKurus: z.number().int().min(0).max(1e11),
-  varsayilanEkpKurus: z.number().int().min(0).max(1e11),
-  varsayilanBandrolKurus: z.number().int().min(0).max(1e11)
+  ekpKurus: z.number().int().min(0).max(1e11),
+  varsayilanMusavirlikKurus: z.number().int().min(0).max(1e11),
+  varsayilanPerakendePrimi: oranSema,
+  varsayilanBayiKalitePrimi: oranSema,
+  varsayilanRisturn: oranSema
 })
 const panelAyarSema = z.object({
   genelHedef: z.number().int().min(0).max(1e6),
@@ -108,6 +106,7 @@ const raporSecenekSema = z.object({
   bosta: z.boolean(),
   genelStok: z.boolean(),
   danisman: z.boolean(),
+  maliyet: z.boolean(),
   stokListesi: z.boolean(),
   degisimRenkleri: z.boolean()
 })
@@ -121,6 +120,7 @@ export const VARSAYILAN_RAPOR_SECENEKLERI: RaporSecenekleri = {
   bosta: true,
   genelStok: true,
   danisman: true,
+  maliyet: true,
   stokListesi: true,
   degisimRenkleri: true
 }

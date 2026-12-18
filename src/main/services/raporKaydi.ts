@@ -1,7 +1,8 @@
 import type { Db } from '../db/baglanti'
 import { KullaniciHatasi } from '../hatalar'
-import { aylikRapor, modelGrupAdlari } from './arac'
+import { aylikRapor, modelGrupAdlari, stoktakiMaliyetler } from './arac'
 import { islemKaydet } from './islemKaydi'
+import { maliyetOzetiHesapla } from '../../domain/maliyet'
 import { donemAdi, donemAnahtari, donemAyristir, oncekiDonem, yilOzetiHesapla, type RaporAnligi, type YilOzeti } from '../../domain/donem'
 import type { Karsilastirma, RaporGorunumu } from '@shared/ipc'
 
@@ -17,7 +18,7 @@ export function yerelGun(t = new Date()): string {
 }
 
 function anlikGuncel(db: Db): RaporAnligi {
-  return { rapor: aylikRapor(db), modeller: modelGrupAdlari(db) }
+  return { rapor: aylikRapor(db), modeller: modelGrupAdlari(db), maliyet: maliyetOzetiHesapla(stoktakiMaliyetler(db)) }
 }
 
 function kaydiOku(db: Db, sql: string, ...p: string[]): { anahtar: string; zaman: string; anlik: RaporAnligi } | null {

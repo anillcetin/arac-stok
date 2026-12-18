@@ -8,7 +8,11 @@ const yuzde = (o: number | null) => (o === null ? '—' : `%${(o * 100).toLocale
 
 export function MaliyetSonucuGoster({ r, tam = false }: { r: MaliyetSonucu; tam?: boolean }) {
   if (r.eksik.length) {
-    return <p className="text-[13px] text-soluk m-0">Hesap için eksik: {r.eksik.join(', ')}.</p>
+    return (
+      <div className="text-[13px] text-hata-yazi bg-hata-zemin rounded-lg px-2.5 py-1.5" role="status">
+        Hesap yapılamadı: {r.eksik.join(', ')} girilmedi.
+      </div>
+    )
   }
   const satirlar: [string, string, 'kalin' | 'kar' | ''][] = tam
     ? [
@@ -57,7 +61,6 @@ export function MaliyetSonucuGoster({ r, tam = false }: { r: MaliyetSonucu; tam?
           </div>
         ))}
       </dl>
-      {r.varsayilanKullanildi.length > 0 && <p className="text-xs text-soluk m-0">Varsayılan kullanıldı: {r.varsayilanKullanildi.join(', ')}.</p>}
     </div>
   )
 }

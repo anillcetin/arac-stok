@@ -82,7 +82,9 @@ export function bodrumSayfasiniAyristir(
     musteri: sutun('MUSTERIADI'),
     otv: sutun('OTV'),
     hasar: sutun('HASARDURUMU'),
-    lokasyon: sutun('LOKASYON')
+    lokasyon: sutun('LOKASYON'),
+    // Dosyada "ARAÇ MAALİYETİ" yazıyor
+    maliyet: sutun('ARACMALIYETI', 'ARACMAALIYETI')
   }
 
   // Prim kalemleri: "Kampanya Katılımı" ile "Toplam Prim" arası (§7)
@@ -136,7 +138,8 @@ export function bodrumSayfasiniAyristir(
     const notParcalari = [
       ['Satış ayı', metin(hc(c.satisAyi))],
       ['Ödeme / tarih', metin(hc(c.odemeNotu))],
-      ['ÖTV', metin(hc(c.otv))],
+      // "ÖTV" başlıklı sütun açıklama tutuyor (ödeme notu gibi); hesaba girmez
+      ['Açıklama', metin(hc(c.otv))],
       ['Hasar', metin(hc(c.hasar))],
       ['Danışman sütunu', durum === 'BOSTA' ? danismanMetni : null]
     ].filter((p): p is [string, string] => !!p[1])
@@ -175,6 +178,7 @@ export function bodrumSayfasiniAyristir(
       anahtarTeslimKurus: null,
       kaskoDegeriKurus: null,
       otvOraniElle: null,
+      aracMaliyetiKurus: kurus(hc(c.maliyet)),
       primler: primSutunlari
         .map((p) => ({ kalem: p.ad, tutarKurus: kurus(satir[p.sutun]) ?? 0 }))
         .filter((p) => p.tutarKurus !== 0)

@@ -213,6 +213,32 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE arac ADD COLUMN ekp_kurus INTEGER;
       ALTER TABLE arac ADD COLUMN bandrol_kurus INTEGER;
     `
+  },
+  {
+    surum: 8,
+    ad: 'müşavirlik, araç bazında prim oranları, Bodrum araç maliyeti (IS-KURALLARI §16)',
+    // Excel modelindeki "Bandrol" satırı aslında müşavirlik; alış fiyatı = Fatura Tutarı (G).
+    // Mevcut Altunizade araçlarına o anki ayardaki oranlar ve müşavirlik yazılır; ayar sonradan değişse de kârları değişmez.
+    sql: `
+      ALTER TABLE arac RENAME COLUMN bandrol_kurus TO musavirlik_kurus;
+      ALTER TABLE arac ADD COLUMN perakende_primi_yuzde REAL;
+      ALTER TABLE arac ADD COLUMN bayi_kalite_primi_yuzde REAL;
+      ALTER TABLE arac ADD COLUMN risturn_yuzde REAL;
+      ALTER TABLE arac ADD COLUMN arac_maliyeti_kurus INTEGER;
+
+      UPDATE arac SET fatura_tutari_kurus = alis_kurus WHERE fatura_tutari_kurus IS NULL AND alis_kurus IS NOT NULL;
+
+      UPDATE arac SET
+        perakende_primi_yuzde = COALESCE(perakende_primi_yuzde, ROUND(100 * COALESCE(
+          (SELECT json_extract(deger, '$.perakendePrimi') FROM ayar WHERE anahtar = 'maliyet.ayarlar' AND json_valid(deger)), 0.03), 6)),
+        bayi_kalite_primi_yuzde = COALESCE(bayi_kalite_primi_yuzde, ROUND(100 * COALESCE(
+          (SELECT json_extract(deger, '$.bayiKalitePrimi') FROM ayar WHERE anahtar = 'maliyet.ayarlar' AND json_valid(deger)), 0.01), 6)),
+        risturn_yuzde = COALESCE(risturn_yuzde, ROUND(100 * COALESCE(
+          (SELECT json_extract(deger, '$.risturn') FROM ayar WHERE anahtar = 'maliyet.ayarlar' AND json_valid(deger)), 0.015), 6)),
+        musavirlik_kurus = COALESCE(musavirlik_kurus,
+          (SELECT json_extract(deger, '$.varsayilanBandrolKurus') FROM ayar WHERE anahtar = 'maliyet.ayarlar' AND json_valid(deger)), 515000)
+      WHERE sube = 'ALTUNIZADE';
+    `
   }
 ]
 

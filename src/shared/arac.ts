@@ -94,6 +94,8 @@ export interface AracGirdisi {
   anahtarTeslimKurus: number | null
   kaskoDegeriKurus: number | null
   otvOraniElle: number | null
+  /** Yalnızca Bodrum dosyası: "Araç Maaliyeti" (T) */
+  aracMaliyetiKurus: number | null
   primler: { kalem: string; tutarKurus: number }[]
 }
 
@@ -105,7 +107,7 @@ export interface AtlananKayit {
   neden: string
 }
 
-import type { MaliyetGirdisi, MaliyetSonucu } from '../domain/maliyet'
+import type { KatilimSiniriDurumu, MaliyetGirdisi, MaliyetSonucu } from '../domain/maliyet'
 
 export const STOK_DISI_NEDENLERI = ['TESLIM', 'IADE', 'BODRUMA_GITTI', 'DIGER'] as const
 export type StokDisiNedeni = (typeof STOK_DISI_NEDENLERI)[number]
@@ -136,7 +138,7 @@ export const ARAC_ALANLARI = [
   { kolon: 'animasyon_donemi', ad: 'Animasyon', tur: 'metin' },
   { kolon: 'dusum_ayi', ad: 'Düşüm ayı', tur: 'metin' },
   { kolon: 'fatura_tarihi', ad: 'Fatura tarihi', tur: 'tarih' },
-  { kolon: 'fatura_tutari_kurus', ad: 'Fatura tutarı', tur: 'kurus' },
+  { kolon: 'fatura_tutari_kurus', ad: 'Fatura tutarı (Nissan alış)', tur: 'kurus' },
   { kolon: 'fiyat1', ad: 'Fiyat 1', tur: 'sayi' },
   { kolon: 'fiyat2', ad: 'Fiyat 2', tur: 'sayi' },
   { kolon: 'fiyat3', ad: 'Fiyat 3', tur: 'sayi' },
@@ -152,11 +154,12 @@ export const ARAC_ALANLARI = [
   { kolon: 'anahtar_teslim_kurus', ad: 'Anahtar teslim fiyatı', tur: 'kurus' },
   { kolon: 'kasko_degeri_kurus', ad: 'Kasko değeri', tur: 'kurus' },
   { kolon: 'otv_orani_elle', ad: 'ÖTV oranı (elle)', tur: 'sayi' },
-  { kolon: 'alis_kurus', ad: 'Nissan alış fiyatı', tur: 'kurus' },
-  { kolon: 'katilim_kurus', ad: 'Distribütör katılımı', tur: 'kurus' },
   { kolon: 'mtv_kurus', ad: 'MTV', tur: 'kurus' },
-  { kolon: 'ekp_kurus', ad: 'EKP', tur: 'kurus' },
-  { kolon: 'bandrol_kurus', ad: 'Bandrol', tur: 'kurus' }
+  { kolon: 'musavirlik_kurus', ad: 'Müşavirlik', tur: 'kurus' },
+  { kolon: 'perakende_primi_yuzde', ad: 'Perakende primi %', tur: 'sayi' },
+  { kolon: 'bayi_kalite_primi_yuzde', ad: 'Bayi kalite primi %', tur: 'sayi' },
+  { kolon: 'risturn_yuzde', ad: 'Risturn %', tur: 'sayi' },
+  { kolon: 'arac_maliyeti_kurus', ad: 'Araç maliyeti (Bodrum)', tur: 'kurus' }
 ] as const
 export type AracKolonu = (typeof ARAC_ALANLARI)[number]['kolon']
 
@@ -193,11 +196,11 @@ export interface AracFormVerisi {
   anahtarTeslimKurus: number | null
   kaskoDegeriKurus: number | null
   otvOraniElle: number | null
-  alisKurus: number | null
-  katilimKurus: number | null
   mtvKurus: number | null
-  ekpKurus: number | null
-  bandrolKurus: number | null
+  musavirlikKurus: number | null
+  perakendePrimiYuzde: number | null
+  bayiKalitePrimiYuzde: number | null
+  risturnYuzde: number | null
   primler: { kalem: string; tutarKurus: number }[]
 }
 
@@ -229,6 +232,8 @@ export interface AracOzeti {
   guncelleme: string
   stokDisi: StokDisiNedeni | null
   stokDisiTarih: string | null
+  /** Altunizade: hesaplanan toplam maliyet (vergili; eksikse null). Bodrum: dosyadaki araç maliyeti. */
+  maliyetKurus: number | null
 }
 
 export interface DurumGecmisiKaydi {
@@ -257,6 +262,10 @@ export interface AracDetayi extends AracOzeti {
   /** Maliyet / ÖTV / kâr (IS-KURALLARI §16); girdiler eksikse `eksik` dolu */
   maliyet: MaliyetSonucu
   maliyetGirdisi: MaliyetGirdisi
+  /** Katılımın %10 sınırına göre durumu; alış fiyatı yoksa null */
+  katilimDurumu: KatilimSiniriDurumu | null
+  /** Bodrum dosyasındaki hazır araç maliyeti (Bodrum araçlarında maliyet hesaplanmaz) */
+  aracMaliyetiKurus: number | null
 }
 
 export interface Danisman {

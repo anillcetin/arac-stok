@@ -26,7 +26,7 @@ const arac = (sasi: string, p: Partial<AracGirdisi> = {}): AracGirdisi => ({
   dusumAyi: null, faturaTarihi: null, faturaTutariKurus: null, fiyat1: null, fiyat2: null, fiyat3: null, kredi: null,
   poTutariKurus: null, tahminiKatilimKurus: null, notlar: null, yapilacakUygulama: null, islemBaslamaTarihi: null,
   odemeTutariKurus: null, lokasyon: null, marjYuzde: null, anahtarTeslimKurus: null, kaskoDegeriKurus: null,
-  otvOraniElle: null, primler: [], ...p
+  otvOraniElle: null, aracMaliyetiKurus: null, primler: [], ...p
 })
 
 describe('rapor kayıtları', () => {
@@ -88,11 +88,11 @@ describe('Excel çıktıları', () => {
     durumDegistir(d, s1.id, 'OPSIYON', s1.danismanId, null)
     const g = raporGorunumu(d, 'guncel', 'onceki_gun', '2026-12-16')
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DAwMDAxMDAAAAeAwH/kqY5xgAAAABJRU5ErkJggg=='
-    const tum = { yoneticiOzeti: true, grafikler: true, genel: true, ab: true, portal: true, bosta: true, genelStok: true, danisman: true, stokListesi: true, degisimRenkleri: true }
+    const tum = { yoneticiOzeti: true, grafikler: true, genel: true, ab: true, portal: true, bosta: true, genelStok: true, danisman: true, maliyet: true, stokListesi: true, degisimRenkleri: true }
     const k = raporKitabi(g, aracListesi(d), { secenekler: tum, grafikler: [{ baslik: 'Durum', png }], firma: 'Test Nissan', kullanici: 'yonetici' })
     const ws = k.getWorksheet('Aylık Rapor')!
     const degerler = ws.getSheetValues().flat().filter((v) => typeof v === 'string')
-    for (const b of ['Test Nissan', 'YÖNETİCİ ÖZETİ', 'GENEL RAPOR', 'AB RAPORU', 'PORTAL RAPORU', 'GENEL STOK ÖZETİ', 'DANIŞMAN SATIŞ ÖZETİ', 'DANIŞMAN BELİRSİZ']) {
+    for (const b of ['Test Nissan', 'YÖNETİCİ ÖZETİ', 'GENEL RAPOR', 'AB RAPORU', 'PORTAL RAPORU', 'GENEL STOK ÖZETİ', 'DANIŞMAN SATIŞ ÖZETİ', 'DANIŞMAN BELİRSİZ', 'MALİYET ÖZETİ (STOKTAKİ ARAÇLAR)']) {
       expect(degerler).toContain(b)
     }
     expect(degerler.some((v) => String(v).startsWith('Hazırlanma:') && String(v).includes('yonetici'))).toBe(true)
@@ -107,7 +107,7 @@ describe('Excel çıktıları', () => {
     expect(k.getWorksheet('Stok Listesi')!.rowCount).toBe(7)
 
     const az = raporKitabi(g, aracListesi(d), {
-      secenekler: { ...tum, danisman: false, ab: false, portal: false, stokListesi: false, grafikler: false, degisimRenkleri: false },
+      secenekler: { ...tum, danisman: false, maliyet: false, ab: false, portal: false, stokListesi: false, grafikler: false, degisimRenkleri: false },
       grafikler: [],
       firma: 'F',
       kullanici: 'u'
@@ -115,6 +115,7 @@ describe('Excel çıktıları', () => {
     const azDeger = az.getWorksheet('Aylık Rapor')!.getSheetValues().flat().filter((v) => typeof v === 'string')
     expect(azDeger).not.toContain('DANIŞMAN SATIŞ ÖZETİ')
     expect(azDeger).not.toContain('AB RAPORU')
+    expect(azDeger).not.toContain('MALİYET ÖZETİ (STOKTAKİ ARAÇLAR)')
     expect(az.getWorksheet('Stok Listesi')).toBeUndefined()
     expect(az.getWorksheet('Grafikler')).toBeUndefined()
   })
@@ -150,5 +151,33 @@ describe('Excel çıktıları', () => {
       otvOraniElle: 80, fiyat1: 1765, primler: [{ kalem: 'Kampanya Katılımı', tutarKurus: 1500000 }]
     })
     expect(r.primKalemleri).toEqual(['Kampanya Katılımı', 'Ek Katılım'])
+  })
+})
+
+describe('maliyet özeti', () => {
+  it('Altunizade hesaplanan, Bodrum dosyadaki maliyet; eksikler toplama girmez; ay sonu kaydına girer', async () => {
+    const { maliyetOzetiHesapla, maliyetHesapla } = await import('../../src/domain/maliyet')
+    const tam = maliyetHesapla({
+      alisKurus: 119_895_800, katilimKurus: 11_989_580, anahtarTeslimKurus: 234_960_000, kaskoKurus: 330_820_000,
+      mtvKurus: 601_400, musavirlikKurus: 515_000, perakendePrimiYuzde: 3, bayiKalitePrimiYuzde: 1, risturnYuzde: 1.5, otvOraniElle: null
+    })
+    const eksik = maliyetHesapla({
+      alisKurus: 1, katilimKurus: 0, anahtarTeslimKurus: null, kaskoKurus: null, mtvKurus: null, musavirlikKurus: null,
+      perakendePrimiYuzde: null, bayiKalitePrimiYuzde: null, risturnYuzde: null, otvOraniElle: null
+    })
+    const o = maliyetOzetiHesapla([
+      { sube: 'ALTUNIZADE', durum: 'BOSTA', sonuc: tam, bodrumMaliyetiKurus: null },
+      { sube: 'ALTUNIZADE', durum: 'SATIS', sonuc: eksik, bodrumMaliyetiKurus: null },
+      { sube: 'BODRUM', durum: 'BOSTA', sonuc: null, bodrumMaliyetiKurus: 176_400_000 },
+      { sube: 'BODRUM', durum: 'OPSIYON', sonuc: null, bodrumMaliyetiKurus: 190_000_000 },
+      { sube: 'BODRUM', durum: 'BOSTA', sonuc: null, bodrumMaliyetiKurus: null }
+    ])
+    expect(o.altunizade).toEqual({ arac: 2, maliyetli: 1, toplamMaliyetKurus: 234_934_575, bostaMaliyetKurus: 234_934_575, karKurus: 5_946_612, karli: 1 })
+    expect(o.bodrum).toEqual({ arac: 3, maliyetli: 2, toplamMaliyetKurus: 366_400_000, bostaMaliyetKurus: 176_400_000, karKurus: null, karli: 0 })
+
+    const d = db()
+    araclariAktar(d, [arac('B1', { sube: 'BODRUM', aracMaliyetiKurus: 176_400_000 })], null, null)
+    const g = raporGorunumu(d, 'guncel', 'yok', '2026-12-15')
+    expect(g.maliyet?.bodrum.toplamMaliyetKurus).toBe(176_400_000)
   })
 })

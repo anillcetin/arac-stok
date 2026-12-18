@@ -34,6 +34,10 @@ describe.skipIf(!calistir)('Altın test: Bodrum Aralık 2026', () => {
     expect(s.atlananlar).toEqual([])
     expect(s.araclar).toHaveLength(51)
     expect(s.araclar.every((a) => a.kanal === 'AB')).toBe(true)
+    // "ARAÇ MAALİYETİ" (T) okunur; "ÖTV" başlıklı sütun açıklama olarak nota düşer
+    expect(s.araclar.find((a) => a.satir === 22)?.aracMaliyetiKurus).toBe(176_400_000)
+    expect(s.araclar.find((a) => a.satir === 31)?.notlar).toContain('Açıklama: 60.000 / 13.12.2026')
+    expect(s.araclar.filter((a) => a.aracMaliyetiKurus !== null)).toHaveLength(33) // dosyada 18 aracın maliyeti boş
 
     const r = aylikRaporHesapla(s.araclar.map((a) => ({ ...a, danisman: a.danismanAdi })), [], 11)
     for (let m = 0; m < 11; m++) {

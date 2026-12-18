@@ -282,7 +282,7 @@ function StokPaneliKarti() {
           <Satir ad="Hesaplanan araç" d={v.maliyet.hesaplanan} />
           <Satir ad="Girdisi eksik" d={v.maliyet.eksik} />
           <Satir ad="ÖTV uyarısı olan" d={v.maliyet.uyarili} />
-          <Satir ad="Stoktaki araç" d={v.maliyet.toplam} kalin />
+          <Satir ad="Altunizade stoktaki araç" d={v.maliyet.toplam} kalin />
         </div>
       </div>
     </Kart>

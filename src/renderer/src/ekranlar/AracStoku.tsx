@@ -248,8 +248,8 @@ export function AracStoku({ onExcel }: { onExcel: () => void }) {
                           />
                         </th>
                       )}
-                      {['Görsel', 'Model', 'Şasi / Renk', 'Şube / Kanal', stokDisi ? 'Çıkış' : 'Durum', 'Danışman'].map((b) => (
-                        <th key={b} scope="col" className="px-3 py-2.5 font-semibold border-b border-cizgi whitespace-nowrap">
+                      {['Görsel', 'Model', 'Şasi / Renk', 'Şube / Kanal', stokDisi ? 'Çıkış' : 'Durum', 'Danışman', 'Maliyet'].map((b) => (
+                        <th key={b} scope="col" className={`px-3 py-2.5 font-semibold border-b border-cizgi whitespace-nowrap ${b === 'Maliyet' ? 'text-right' : ''}`} title={b === 'Maliyet' ? 'Altunizade: hesaplanan toplam maliyet (vergili). Bodrum: Bodrum dosyasındaki araç maliyeti.' : undefined}>
                           {b}
                         </th>
                       ))}
@@ -297,6 +297,9 @@ export function AracStoku({ onExcel }: { onExcel: () => void }) {
                           )}
                         </td>
                         <td className="px-3 py-2 border-b border-cizgi whitespace-nowrap">{a.danisman ?? <span className="text-soluk">—</span>}</td>
+                        <td className="px-3 py-2 border-b border-cizgi whitespace-nowrap text-right tabular-nums">
+                          {a.maliyetKurus === null ? <span className="text-soluk">—</span> : paraBicim(a.maliyetKurus)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -651,15 +654,25 @@ function Detay({
         )}
       </dl>
 
-      {detay.primler.length > 0 && (
+      {(detay.primler.length > 0 || detay.maliyetGirdisi.katilimKurus) && (
         <div className="border-t border-cizgi pt-3 flex flex-col gap-1.5 text-[13px]">
-          <div className="font-semibold">Prim kalemleri</div>
+          <div className="font-semibold">Katılım kalemleri</div>
           {detay.primler.map((p) => (
             <div key={p.kalem} className="flex justify-between gap-2">
               <span className="text-soluk truncate">{p.kalem}</span>
               <span className="tabular-nums">{paraBicim(p.tutarKurus)}</span>
             </div>
           ))}
+          {detay.maliyetGirdisi.katilimKurus !== null && detay.maliyetGirdisi.katilimKurus !== detay.primler.reduce((t, p) => t + p.tutarKurus, 0) && (
+            <div className="flex justify-between gap-2">
+              <span className="text-soluk">PO tutarı</span>
+              <span className="tabular-nums">{paraBicim(detay.maliyetGirdisi.katilimKurus - detay.primler.reduce((t, p) => t + p.tutarKurus, 0))}</span>
+            </div>
+          )}
+          <div className="flex justify-between gap-2 font-semibold border-t border-cizgi pt-1.5">
+            <span>Toplam katılım</span>
+            <span className="tabular-nums">{paraBicim(detay.maliyetGirdisi.katilimKurus ?? 0)}</span>
+          </div>
         </div>
       )}
 
@@ -683,8 +696,20 @@ function Detay({
       </div>
 
       <div className="border-t border-cizgi pt-3 flex flex-col gap-2">
-        <div className="text-[13px] font-semibold">Maliyet ve ÖTV</div>
-        <MaliyetSonucuGoster r={detay.maliyet} />
+        <div className="text-[13px] font-semibold">{detay.sube === 'BODRUM' ? 'Araç maliyeti' : 'Maliyet ve ÖTV'}</div>
+        {detay.sube === 'BODRUM' ? (
+          <div className="flex justify-between gap-2 text-[13px]">
+            <span className="text-soluk">Bodrum dosyasındaki maliyet</span>
+            <b className="tabular-nums">{detay.aracMaliyetiKurus === null ? '—' : paraBicim(detay.aracMaliyetiKurus)}</b>
+          </div>
+        ) : (
+          <>
+            {detay.katilimDurumu && (
+              <Uyari tur={detay.katilimDurumu.tur === 'asti' ? 'hata' : detay.katilimDurumu.tur === 'sinirda' ? 'ok' : 'bilgi'}>{detay.katilimDurumu.metin}</Uyari>
+            )}
+            <MaliyetSonucuGoster r={detay.maliyet} />
+          </>
+        )}
       </div>
 
       {detay.degisiklikler.length > 0 && (

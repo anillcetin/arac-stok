@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { DURUMLAR, DURUM_ADI, type AracDetayi, type AracFormVerisi, type Danisman, type ModelKurali } from '@shared/arac'
 import type { ModelGrubuTanimi } from '@shared/ipc'
 import { modelGrubuBul } from '../../../domain/modelGrubu'
-import { maliyetHesapla, type MaliyetAyarlari } from '../../../domain/maliyet'
+import { katilimSiniriDurumu, katilimToplami, maliyetHesapla, type MaliyetAyarlari } from '../../../domain/maliyet'
 import { MaliyetSonucuGoster } from '../bilesenler/maliyet'
 import { sayiOku as turkceSayi } from '../bicim'
 import { cagir, hataMesaji } from '../api'
@@ -12,6 +12,9 @@ import { Dugme, Kart, Uyari } from '../bilesenler/ui'
 
 type Tur = 'metin' | 'sayi' | 'tl' | 'tarih' | 'uzun'
 type MetinAlani = Exclude<keyof AracFormVerisi, 'kanal' | 'durum' | 'bolum' | 'modelGrubuSira' | 'danismanId' | 'primler'>
+
+const KATILIM = 'Katılım (kalemler + PO tutarı)'
+const MALIYET = 'Maliyet ve ÖTV hesabı'
 
 const BOLUMLER: { baslik: string; alanlar: [MetinAlani, string, Tur][] }[] = [
   {
@@ -31,7 +34,7 @@ const BOLUMLER: { baslik: string; alanlar: [MetinAlani, string, Tur][] }[] = [
       ['odemeTuru', 'Ödeme türü', 'metin'],
       ['kredi', 'Kredi', 'metin'],
       ['faturaTarihi', 'Fatura tarihi', 'tarih'],
-      ['faturaTutariKurus', 'Fatura tutarı (TL)', 'tl'],
+      ['faturaTutariKurus', 'Fatura tutarı = Nissan alış (TL)', 'tl'],
       ['odemeTutariKurus', 'Ödeme tutarı (TL)', 'tl'],
       ['islemBaslamaTarihi', 'İşleme başlama tarihi', 'tarih']
     ]
@@ -42,20 +45,24 @@ const BOLUMLER: { baslik: string; alanlar: [MetinAlani, string, Tur][] }[] = [
       ['tahsis', 'Tahsis', 'metin'],
       ['animasyonDonemi', 'Animasyon', 'metin'],
       ['dusumAyi', 'Düşüm ayı', 'metin'],
-      ['poTutariKurus', 'PO tutarı (TL)', 'tl'],
       ['tahminiKatilimKurus', 'Tahmini gelecek katılım (TL)', 'tl']
     ]
   },
   {
-    baslik: 'Maliyet ve ÖTV hesabı',
+    // Katılım = aşağıdaki kalemler + PO tutarı (stok Excel'indeki Toplam Prim)
+    baslik: KATILIM,
+    alanlar: [['poTutariKurus', 'PO tutarı (TL)', 'tl']]
+  },
+  {
+    baslik: MALIYET,
     alanlar: [
-      ['alisKurus', 'Nissan alış fiyatı (TL)', 'tl'],
-      ['katilimKurus', 'Distribütör katılımı (TL)', 'tl'],
       ['anahtarTeslimKurus', 'Anahtar teslim fiyatı (TL)', 'tl'],
       ['kaskoDegeriKurus', 'Kasko değeri (TL)', 'tl'],
-      ['mtvKurus', 'MTV (TL, boşsa varsayılan)', 'tl'],
-      ['ekpKurus', 'EKP (TL, boşsa varsayılan)', 'tl'],
-      ['bandrolKurus', 'Bandrol (TL, boşsa varsayılan)', 'tl'],
+      ['mtvKurus', 'MTV (TL)', 'tl'],
+      ['musavirlikKurus', 'Müşavirlik (TL)', 'tl'],
+      ['perakendePrimiYuzde', 'Perakende primi (%)', 'sayi'],
+      ['bayiKalitePrimiYuzde', 'Bayi kalite primi (%)', 'sayi'],
+      ['risturnYuzde', 'Risturn (%)', 'sayi'],
       ['otvOraniElle', 'ÖTV oranı elle (%, ticari araç)', 'sayi']
     ]
   },
@@ -95,8 +102,20 @@ const BOS: AracFormVerisi = {
   musteriAdi: null, odemeTuru: null, tahsis: null, animasyonDonemi: null, dusumAyi: null, faturaTarihi: null, faturaTutariKurus: null,
   fiyat1: null, fiyat2: null, fiyat3: null, kredi: null, poTutariKurus: null, tahminiKatilimKurus: null, notlar: null,
   yapilacakUygulama: null, islemBaslamaTarihi: null, odemeTutariKurus: null, lokasyon: null, marjYuzde: null,
-  anahtarTeslimKurus: null, kaskoDegeriKurus: null, otvOraniElle: null, alisKurus: null, katilimKurus: null, mtvKurus: null,
-  ekpKurus: null, bandrolKurus: null, primler: []
+  anahtarTeslimKurus: null, kaskoDegeriKurus: null, otvOraniElle: null, mtvKurus: null, musavirlikKurus: null,
+  perakendePrimiYuzde: null, bayiKalitePrimiYuzde: null, risturnYuzde: null, primler: []
+}
+
+/** Yeni araçta müşavirlik ve prim oranları ayardan hazır gelir (değiştirilebilir). */
+const yeniArac = (ma: MaliyetAyarlari): AracFormVerisi => {
+  const yuzde = (o: number) => Number((o * 100).toFixed(6))
+  return {
+    ...BOS,
+    musavirlikKurus: ma.varsayilanMusavirlikKurus,
+    perakendePrimiYuzde: yuzde(ma.varsayilanPerakendePrimi),
+    bayiKalitePrimiYuzde: yuzde(ma.varsayilanBayiKalitePrimi),
+    risturnYuzde: yuzde(ma.varsayilanRisturn)
+  }
 }
 
 const girdi = 'h-10 px-3 rounded-xl border border-cizgi bg-kart text-yazi text-[13px] outline-none focus:border-vurgu w-full'
@@ -128,7 +147,7 @@ export function AracFormu({
       Object.fromEntries(
         (Object.keys(TUR) as MetinAlani[]).map((k) => {
           const d = f[k]
-          return [k, d === null ? '' : TUR[k] === 'tl' ? tlYaz(d as number) : String(d)]
+          return [k, d === null ? '' : TUR[k] === 'tl' ? tlYaz(d as number) : typeof d === 'number' ? d.toLocaleString('tr-TR', { maximumFractionDigits: 6, useGrouping: false }) : String(d)]
         })
       )
     )
@@ -142,7 +161,7 @@ export function AracFormu({
         setGruplar(m.gruplar)
         setKurallar(m.kurallar)
         setKalemler(p.map((x) => x.ad))
-        const veri = f ?? BOS
+        const veri = f ?? yeniArac(ma)
         setV(veri)
         setElle(f?.modelGrubuElle ?? false)
         metneCevir(veri)
@@ -157,28 +176,43 @@ export function AracFormu({
     return s < 0 ? null : (gruplar.find((g) => g.sira === s) ?? null)
   }, [metin['modelMetni'], kurallar, gruplar])
 
-  // Canlı maliyet önizlemesi: girilen değerlerle uygulamadaki hesap
+  // Canlı maliyet önizlemesi: girilen değerlerle uygulamadaki hesap. Katılım = kalemler + PO tutarı.
   const onizleme = useMemo(() => {
     if (!maliyetAyari) return null
     const k = (a: MetinAlani) => {
       const d = tlOku(metin[a] ?? '')
       return d === 'hata' ? null : d
     }
-    const e = sayiOku(metin['otvOraniElle'] ?? '')
-    return maliyetHesapla(
-      {
-        alisKurus: k('alisKurus'),
-        katilimKurus: k('katilimKurus'),
-        anahtarTeslimKurus: k('anahtarTeslimKurus'),
-        kaskoKurus: k('kaskoDegeriKurus'),
-        mtvKurus: k('mtvKurus'),
-        ekpKurus: k('ekpKurus'),
-        bandrolKurus: k('bandrolKurus'),
-        otvOraniElle: e === 'hata' ? null : e
-      },
-      maliyetAyari
-    )
-  }, [metin, maliyetAyari])
+    const o = (a: MetinAlani) => {
+      const d = sayiOku(metin[a] ?? '')
+      return d === 'hata' ? null : d
+    }
+    const kalemler = prim.flatMap((p) => {
+      const t = tlOku(p.tutar)
+      return typeof t === 'number' ? [{ tutarKurus: t }] : []
+    })
+    const katilim = katilimToplami(kalemler, k('poTutariKurus'))
+    const alis = k('faturaTutariKurus')
+    return {
+      katilim,
+      sinir: katilimSiniriDurumu(alis, katilim, maliyetAyari),
+      sonuc: maliyetHesapla(
+        {
+          alisKurus: alis,
+          katilimKurus: katilim,
+          anahtarTeslimKurus: k('anahtarTeslimKurus'),
+          kaskoKurus: k('kaskoDegeriKurus'),
+          mtvKurus: k('mtvKurus'),
+          musavirlikKurus: k('musavirlikKurus'),
+          perakendePrimiYuzde: o('perakendePrimiYuzde'),
+          bayiKalitePrimiYuzde: o('bayiKalitePrimiYuzde'),
+          risturnYuzde: o('risturnYuzde'),
+          otvOraniElle: o('otvOraniElle')
+        },
+        maliyetAyari
+      )
+    }
+  }, [metin, prim, maliyetAyari])
 
   if (!v) return null
   const degistir = (p: Partial<AracFormVerisi>) => setV({ ...v, ...p })
@@ -199,7 +233,7 @@ export function AracFormu({
     for (const p of prim) {
       if (!p.kalem.trim() && !p.tutar.trim()) continue
       const t = tlOku(p.tutar)
-      if (!p.kalem.trim() || t === 'hata' || t === null) return setHata('Prim kalemlerinde ad ve geçerli tutar olmalı.')
+      if (!p.kalem.trim() || t === 'hata' || t === null) return setHata('Katılım kalemlerinde ad ve geçerli tutar olmalı.')
       veri.primler.push({ kalem: p.kalem.trim(), tutarKurus: t })
     }
     if (!elle) veri.modelGrubuSira = null
@@ -293,10 +327,45 @@ export function AracFormu({
                     )}
                   </label>
                 ))}
-                {b.baslik === 'Maliyet ve ÖTV hesabı' && onizleme && (
+                {b.baslik === KATILIM && (
+                  <div className="col-span-full flex flex-col gap-2">
+                    <datalist id="prim-kalemleri">
+                      {kalemler.map((k) => (
+                        <option key={k} value={k} />
+                      ))}
+                    </datalist>
+                    {prim.map((p, i) => (
+                      <div key={i} className="flex gap-2 items-center">
+                        <input className={`${girdi} grow`} list="prim-kalemleri" placeholder="Kalem (ör. Kampanya katılımı)" aria-label={`${i + 1}. katılım kalemi`} value={p.kalem} onChange={(e) => setPrim(prim.map((x, j) => (j === i ? { ...x, kalem: e.target.value } : x)))} />
+                        <input className={`${girdi} w-48`} inputMode="decimal" placeholder="Tutar (TL)" aria-label={`${i + 1}. katılım tutarı`} value={p.tutar} onChange={(e) => setPrim(prim.map((x, j) => (j === i ? { ...x, tutar: e.target.value } : x)))} />
+                        <button type="button" className="h-10 px-3 rounded-xl border border-cizgi text-[13px] hover:bg-iz" onClick={() => setPrim(prim.filter((_, j) => j !== i))}>
+                          Kaldır
+                        </button>
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Dugme tur="ikincil" onClick={() => setPrim([...prim, { kalem: '', tutar: '' }])}>
+                        Katılım kalemi ekle
+                      </Dugme>
+                      {onizleme && (
+                        <span className="text-[13px]">
+                          Toplam katılım: <b className="tabular-nums">{tlYaz(onizleme.katilim)} TL</b>
+                        </span>
+                      )}
+                    </div>
+                    {onizleme?.sinir && <Uyari tur={onizleme.sinir.tur === 'asti' ? 'hata' : onizleme.sinir.tur === 'sinirda' ? 'ok' : 'bilgi'}>{onizleme.sinir.metin}</Uyari>}
+                    {onizleme && !onizleme.sinir && <p className="text-xs text-soluk m-0">%10 sınırı, fatura tutarı (Nissan alış) girilince hesaplanır.</p>}
+                  </div>
+                )}
+                {b.baslik === MALIYET && onizleme && (
                   <div className="col-span-full bg-zemin rounded-xl p-3">
                     <div className="text-[13px] font-semibold mb-1.5">Hesap önizlemesi</div>
-                    <MaliyetSonucuGoster r={onizleme} />
+                    <MaliyetSonucuGoster r={onizleme.sonuc} />
+                    {maliyetAyari && (
+                      <p className="text-xs text-soluk mt-2 mb-0">
+                        EKP tüm araçlarda {tlYaz(maliyetAyari.ekpKurus)} TL (Tanımlar ve Ayarlar → Hesap ayarları).
+                      </p>
+                    )}
                   </div>
                 )}
                 {b.baslik === 'Araç' && (
@@ -327,28 +396,6 @@ export function AracFormu({
             </fieldset>
           ))}
 
-          <fieldset className="border-0 p-0 m-0 flex flex-col gap-2">
-            <legend className="text-sm font-semibold mb-1.5">Prim kalemleri</legend>
-            <datalist id="prim-kalemleri">
-              {kalemler.map((k) => (
-                <option key={k} value={k} />
-              ))}
-            </datalist>
-            {prim.map((p, i) => (
-              <div key={i} className="flex gap-2 items-center">
-                <input className={`${girdi} grow`} list="prim-kalemleri" placeholder="Kalem" aria-label={`${i + 1}. prim kalemi`} value={p.kalem} onChange={(e) => setPrim(prim.map((x, j) => (j === i ? { ...x, kalem: e.target.value } : x)))} />
-                <input className={`${girdi} w-48`} inputMode="decimal" placeholder="Tutar (TL)" aria-label={`${i + 1}. prim tutarı`} value={p.tutar} onChange={(e) => setPrim(prim.map((x, j) => (j === i ? { ...x, tutar: e.target.value } : x)))} />
-                <button type="button" className="h-10 px-3 rounded-xl border border-cizgi text-[13px] hover:bg-iz" onClick={() => setPrim(prim.filter((_, j) => j !== i))}>
-                  Kaldır
-                </button>
-              </div>
-            ))}
-            <div>
-              <Dugme tur="ikincil" onClick={() => setPrim([...prim, { kalem: '', tutar: '' }])}>
-                Prim kalemi ekle
-              </Dugme>
-            </div>
-          </fieldset>
 
           <div className="flex gap-3 justify-end border-t border-cizgi pt-4">
             <Dugme tur="ikincil" onClick={onKapat} disabled={bekliyor}>

@@ -24,8 +24,8 @@ const bos: AracFormVerisi = {
   musteriAdi: null, odemeTuru: null, tahsis: null, animasyonDonemi: null, dusumAyi: null, faturaTarihi: null, faturaTutariKurus: null,
   fiyat1: null, fiyat2: null, fiyat3: null, kredi: null, poTutariKurus: null, tahminiKatilimKurus: null, notlar: null,
   yapilacakUygulama: null, islemBaslamaTarihi: null, odemeTutariKurus: null, lokasyon: null, marjYuzde: null,
-  anahtarTeslimKurus: null, kaskoDegeriKurus: null, otvOraniElle: null, alisKurus: null, katilimKurus: null, mtvKurus: null,
-  ekpKurus: null, bandrolKurus: null, primler: []
+  anahtarTeslimKurus: null, kaskoDegeriKurus: null, otvOraniElle: null, mtvKurus: null, musavirlikKurus: null,
+  perakendePrimiYuzde: null, bayiKalitePrimiYuzde: null, risturnYuzde: null, primler: []
 }
 const girdi = (sasi: string, p: Partial<AracGirdisi> = {}): AracGirdisi => ({
   satir: 3, bolum: 2, sasi, sube: 'ALTUNIZADE', kanal: 'AB', durum: 'BOSTA', modelMetni: 'JUKE TEKNA PLUS', modelGrubuSira: 0,
@@ -33,7 +33,7 @@ const girdi = (sasi: string, p: Partial<AracGirdisi> = {}): AracGirdisi => ({
   dusumAyi: null, faturaTarihi: null, faturaTutariKurus: null, fiyat1: null, fiyat2: null, fiyat3: null, kredi: null,
   poTutariKurus: null, tahminiKatilimKurus: null, notlar: null, yapilacakUygulama: null, islemBaslamaTarihi: null,
   odemeTutariKurus: null, lokasyon: null, marjYuzde: null, anahtarTeslimKurus: null, kaskoDegeriKurus: null,
-  otvOraniElle: null, primler: [], ...p
+  otvOraniElle: null, aracMaliyetiKurus: null, primler: [], ...p
 })
 
 describe('araç ekleme ve düzenleme', () => {
@@ -49,7 +49,7 @@ describe('araç ekleme ve düzenleme', () => {
     expect(b).toMatchObject({ durum: 'SATIS', danisman: 'SEVDA', lokasyon: 'Depo' })
     const alanlar = b.degisiklikler.map((x) => `${x.alan}: ${x.eski ?? '—'} → ${x.yeni}`)
     expect(alanlar).toEqual(expect.arrayContaining(['Durum: Boşta → Satış', 'Danışman: — → SEVDA', 'Lokasyon: — → Depo']))
-    expect(alanlar.some((x) => x.startsWith('Fatura tutarı: — → ₺1.234,56'))).toBe(true)
+    expect(alanlar.some((x) => x.startsWith('Fatura tutarı (Nissan alış): — → ₺1.234,56'))).toBe(true)
     expect(b.gecmis[0]).toMatchObject({ yeniDurum: 'SATIS', kaynak: 'elle' })
   })
 
@@ -147,24 +147,35 @@ describe('renk görselleri', () => {
 })
 
 describe('maliyet ve panel', () => {
-  it('araç detayında maliyet ayarlarla hesaplanır; panel ve maliyet durumu', async () => {
-    const { maliyetAyarlari, maliyetAyarlariKaydet, panelAyarlariKaydet } = await import('../../src/main/services/ayar')
+  it('araç detayında maliyet: alış = fatura tutarı, katılım = kalemler + PO; panel ve maliyet durumu', async () => {
+    const { panelAyarlariKaydet, maliyetAyarlari, maliyetAyarlariKaydet } = await import('../../src/main/services/ayar')
     const { panelOzeti } = await import('../../src/main/services/arac')
     const d = db()
-    const a = aracKaydet(
-      d,
-      null,
-      { ...bos, sasi: 'M1', modelMetni: 'JUKE TEKNA PLUS', bolum: 1, tahsis: 'DEVİR', lokasyon: 'otostat',
-        alisKurus: 119_895_800, katilimKurus: 11_989_580, anahtarTeslimKurus: 234_960_000, kaskoDegeriKurus: 330_820_000 },
-      null
-    )
-    expect(a.maliyet).toMatchObject({ eksik: [], satisOtv: 86_334_393, tumPrimlerDahilKar: 5_946_612 })
-    expect(a.maliyet.varsayilanKullanildi).toEqual(['MTV', 'EKP', 'Bandrol'])
-    expect(a.degisiklikler.length).toBeGreaterThan(0)
+    const tam = {
+      ...bos, sasi: 'M1', modelMetni: 'JUKE TEKNA PLUS', bolum: 1 as const, tahsis: 'DEVİR', lokasyon: 'otostat',
+      faturaTutariKurus: 119_895_800, poTutariKurus: 1_989_580, anahtarTeslimKurus: 234_960_000, kaskoDegeriKurus: 330_820_000,
+      mtvKurus: 601_400, musavirlikKurus: 515_000, perakendePrimiYuzde: 3, bayiKalitePrimiYuzde: 1, risturnYuzde: 1.5,
+      primler: [{ kalem: 'KAMPANYA KATILIMI', tutarKurus: 6_000_000 }, { kalem: 'EK KATILIM', tutarKurus: 4_000_000 }]
+    }
+    const a = aracKaydet(d, null, tam, null)
+    expect(a.maliyetGirdisi).toMatchObject({ alisKurus: 119_895_800, katilimKurus: 11_989_580 })
+    expect(a.maliyet).toMatchObject({ eksik: [], satisOtv: 86_334_393, tumPrimlerDahilKar: 5_946_612, toplamMaliyet: 234_934_575 })
+    expect(a.katilimDurumu).toMatchObject({ tur: 'sinirda' })
 
-    // Asgari ÖTV ayarı değişince hesap da değişir
-    maliyetAyarlariKaydet(d, { ...maliyetAyarlari(d), asgariOtvKurus: 100_000_000 })
-    expect(aracDetayi(d, a.id).maliyet.satisOtv).toBe(100_000_000)
+    // Katılım kalemi değişince hesap değişir; %10 aşılırsa uyarı metni
+    const b = aracKaydet(d, a.id, { ...tam, primler: [{ kalem: 'KAMPANYA KATILIMI', tutarKurus: 12_000_000 }] }, null)
+    expect(b.maliyetGirdisi.katilimKurus).toBe(13_989_580)
+    expect(b.katilimDurumu?.tur).toBe('asti')
+    expect(b.katilimDurumu?.metin).toContain('sınırını 20.000,00 TL aştı')
+
+    // MTV boşsa hesap yapılmaz
+    const c = aracKaydet(d, a.id, { ...tam, mtvKurus: null }, null)
+    expect(c.maliyet.eksik).toEqual(['MTV'])
+
+    // Araçtaki oranlar ayardan bağımsız: ayar değişse de aracın kârı değişmez
+    aracKaydet(d, a.id, tam, null)
+    maliyetAyarlariKaydet(d, { ...maliyetAyarlari(d), varsayilanPerakendePrimi: 0.05, ekpKurus: 79_100 })
+    expect(aracDetayi(d, a.id).maliyet.tumPrimlerDahilKar).toBe(5_946_612)
 
     aracKaydet(d, null, { ...bos, sasi: 'M2', modelMetni: 'JUKE TEKNA PLUS', bolum: 2, tahsis: '1' }, null)
     const o = panelOzeti(d)
@@ -173,4 +184,5 @@ describe('maliyet ve panel', () => {
     panelAyarlariKaydet(d, { ...o.ayarlar, sadeceUstBolum: false })
     expect(panelOzeti(d).panel).toMatchObject({ toplamStok: 2, tahsisToplam: 2 })
   })
+
 })

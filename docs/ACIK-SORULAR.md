@@ -17,7 +17,11 @@ Satır numaraları **2026 ARALIK STOK** sayfasına aittir. Cevaplar gelince `IS-
 | 10 | Bodrum dosyasındaki "Araç Maliyeti" (T) uygulamada gösterilsin ya da raporlansın mı? | ARALIK-2026: 22–23 | |
 | 11 | Ay sayfasındaki kırmızı (fatura) araçlar yalnızca o ayın satışı mı? Teslim edilmeyen faturalı araç sonraki ayın sayfasında da kırmızı kalıyor mu? (Yıl sonu satış toplamı buna göre hesaplanıyor.) | — | |
 
-## Durum (17.12.2026)
-- 2, 3, 4, 5 kapandı: AN'den sonraki sütunlar kullanılmıyor; hesap `Sade_OTV_Renkli.xlsx` modeliyle (IS-KURALLARI §16).
-- Kullanıcıya gönderilecek güncel liste (sohbette hazırlanan 9 soruluk mesaj): alış fiyatı / katılım hangi sütun, anahtar teslim ve kasko kaynağı, MTV/EKP/bandrol araç mı model mi, prim oranları sabit mi, asgari ÖTV tutarı (dosyada "varsayım" 100.000), ticari araçlar, iki bölüm farkı (1), satışların ay ay sayılması (11), Bodrum ÖTV/maliyet sütunları (9, 10).
-- Bu sorular yalnızca girdilerin Excel'den otomatik doldurulmasını ve raporlardaki maliyet özetini etkiler; hesap ve ayarlar hazır.
+## Durum (18.12.2026) — tüm sorular kapandı
+- 2, 3, 4, 5: AN'den sonraki sütunlar kullanılmıyor; hesap `Sade_OTV_Renkli.xlsx` modeliyle (IS-KURALLARI §16).
+- 1: Üst bölüm (devir) o ay alınıp sonraki aya devreden araçlar, alt bölüm (düşüm) sonra satılacak araçlar; panelin yalnızca üst bölümü sayması bilerek.
+- 6: Ticari araç ÖTV oranı araçta elle; dilimler güncel.
+- 7, 8: Rapor ve hesaba etkisi yok; fiyat sütunları ve prim başlıkları olduğu gibi okunur.
+- 9: Bodrum "ÖTV" sütunu açıklama; hesaba girmez. 10: Bodrum araç maliyeti gösterilir ve raporlanır (§16.1–16.2).
+- 11: Kırmızı (faturalı) araç yalnızca o ayın satışıdır; sonraki ayın sayfasında kırmızı kalmaz.
+- Maliyet girdileri: alış = Fatura Tutarı (G), katılım = AN (kalemler + PO), anahtar teslim / kasko / MTV / prim oranları araçta elle, EKP sabit, müşavirlik 5.150 TL varsayılan, asgari ÖTV yok (§16).
